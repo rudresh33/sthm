@@ -1,0 +1,164 @@
+From alice@example.org Mon Jan 02 10:00:00 2023
+From: Alice <alice@example.org>
+To: dev@example.org
+Date: Mon, 02 Jan 2023 10:00:00 +0000
+Message-ID: <msg-001@example.org>
+Subject: [HADOOP-1001] Synthetic retry timeout report
+Content-Type: text/plain; charset=utf-8
+
+Initial synthetic report for HADOOP-1001.
+
+From bob@example.com Tue Jan 03 11:15:00 2023
+From: Bob <bob@example.com>
+To: dev@example.org
+Date: Tue, 03 Jan 2023 11:15:00 +0000
+Message-ID: <msg-002@example.com>
+Subject: Re: [HADOOP-1001] Multipart QP check
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="BOUND123"
+
+--BOUND123
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Plain part line=20with soft break=
+continued here.
+--BOUND123
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>HTML alternative body.</p></body></html>
+--BOUND123--
+
+From carol@example.org Wed Jan 04 12:00:00 2023
+From: Carol <carol@example.org>
+To: dev@example.org
+Date: Wed, 04 Jan 2023 12:00:00 +0000
+Message-ID: <msg-003@example.org>
+Subject: Base64 body fixture
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+U3ludGhldGljIGJhc2U2NCBib2R5IGZvciBIQURPT1AtMTAwMS4K
+
+From dave@example.org Thu Jan 05 08:30:00 2023
+From: Dave <dave@example.org>
+To: dev@example.org
+Date: Thu, 05 Jan 2023 08:30:00 +0000
+Message-ID: <msg-004@example.org>
+Subject: Unknown charset fixture
+MIME-Version: 1.0
+Content-Type: text/plain; charset="unknown-8bit"
+Content-Transfer-Encoding: 8bit
+
+Synthetic byte’fallback test.
+
+From eve@example.org Fri Jan 06 09:45:00 2023
+From: Eve <eve@example.org>
+To: dev@example.org
+Date: Fri, 06 Jan 2023 09:45:00 +0000
+Message-ID: <msg-005@example.org>
+Subject: HTML only fixture
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><div>Only HTML content here.</div></body></html>
+
+From frank@example.org Sat Jan 07 14:00:00 2023
+From: Frank <frank@example.org>
+To: dev@example.org
+Date: Sat, 07 Jan 2023 14:00:00 +0000
+Subject: Missing message id fixture
+Content-Type: text/plain; charset=utf-8
+
+Message without a Message-ID header.
+
+From alice@example.org Sun Jan 08 15:00:00 2023
+From: Alice <alice@example.org>
+To: hdfs-dev@example.org
+Date: Sun, 08 Jan 2023 15:00:00 +0000
+Message-ID: <msg-001@example.org>
+Subject: [HADOOP-1001] Cross-posted duplicate
+Content-Type: text/plain; charset=utf-8
+
+Cross-posted duplicate message.
+
+From grace@example.org Mon Jan 09 16:00:00 2023
+From: Grace <grace@example.org>
+To: dev@example.org
+Date: Thu, 01 Jan 1970 00:00:00 +0000
+Message-ID: <msg-008@example.org>
+Subject: Out of bounds date fixture
+Content-Type: text/plain; charset=utf-8
+
+Body with out-of-bounds Date header.
+
+From heidi@example.org Tue Jan 10 17:00:00 2023
+From: Heidi <heidi@example.org>
+To: dev@example.org
+Date: Tue, 10 Jan 2023 17:00:00 +0000
+Message-ID: <msg-009@example.org>
+Subject: Escaped From line fixture
+Content-Type: text/plain; charset=utf-8
+
+From here on the patch looks clean.
+>From past logs we noticed a timeout.
+
+From ivan@example.org Wed Jan 11 18:00:00 2023
+From: Ivan <ivan@example.org>
+To: dev@example.org
+Date: Wed, 11 Jan 2023 18:00:00 +0000
+Message-ID: <msg-010@example.org>
+Subject: Re: Followup discussion
+Content-Type: text/plain; charset=utf-8
+
+Looks good to me.
+
+On Tue, Jan 10, 2023 at 5:00 PM Heidi <heidi@example.org> wrote:
+> See HADOOP-9999 for background.
+
+From judy@example.org Thu Jan 12 19:00:00 2023
+From: Judy <judy@example.org>
+To: dev@example.org
+Date: Thu, 12 Jan 2023 19:00:00 +0000
+Message-ID: <msg-011@example.org>
+Subject: Signature and footer fixture
+Content-Type: text/plain; charset=utf-8
+
+Verified the unit test locally.
+-- 
+Judy
+---------------------------------------------------------------------
+To unsubscribe, e-mail: dev-unsubscribe@example.org
+For additional commands, e-mail: dev-help@example.org
+
+From jira-bot@example.org Fri Jan 13 07:00:00 2023
+From: Hadoop QA <jira-bot@example.org>
+To: dev@example.org
+Date: Fri, 13 Jan 2023 07:00:00 +0000
+Message-ID: <msg-012@example.org>
+Subject: [jira] [Created] (HADOOP-1001) Synthetic bot notification
+Content-Type: text/plain; charset=utf-8
+
+Automated JIRA notification fixture.
+
+From mallory@example.com Sat Jan 14 08:00:00 2023
+From: Mallory <mallory@example.com>
+To: dev@example.org
+Date: Sat, 14 Jan 2023 08:00:00 +0000
+Message-ID: <msg-013@example.com>
+Subject: CRLF line ending fixture
+Content-Type: text/plain; charset=utf-8
+
+This message deliberately uses CRLF line endings.
+
+From oscar@example.org Sun Jan 15 09:00:00 2023
+From: Oscar <oscar@example.org>
+To: dev@example.org
+Date: Sun, 15 Jan 2023 09:00:00 +0000
+Message-ID: <msg-014@example.org>
+Subject: Re: [HADOOP-1001] Patch review feedback
+Content-Type: text/plain; charset=utf-8
+
+This flaky failure is frustrating, though the clean test fix helps a lot.
+

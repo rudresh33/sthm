@@ -1,0 +1,145 @@
+"""Command-line interface for sthm with lazy imports for fast startup."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
+
+from sthm import __version__
+
+
+def _cmd_demo(_args: argparse.Namespace) -> int:
+    from sthm.demo import run_demo
+
+    return run_demo()
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    from sthm.manifest import verify_manifest
+
+    root = Path(args.root).resolve()
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = root / manifest_path
+
+    results = verify_manifest(manifest_path, root=root)
+    if not results:
+        print(f"Manifest OK (0 entries) at {manifest_path}")
+        return 0
+
+    mismatches = 0
+    for item in results:
+        print(f"{item.status:8s} {item.path}")
+        if item.status == "MISMATCH":
+            mismatches += 1
+    print(f"Verified {len(results)} entries ({mismatches} mismatches).")
+    return 1 if mismatches else 0
+
+
+def _cmd_nlp_score(args: argparse.Namespace) -> int:
+    if (
+        importlib.util.find_spec("torch") is None
+        or importlib.util.find_spec("transformers") is None
+    ):
+        print(
+            "Install sthm[nlp] (Colab) to run transformer scoring.",
+            file=sys.stderr,
+        )
+        return 2
+    print("sthm nlp score is scheduled for a later phase.", file=sys.stderr)
+    return 2
+
+
+def _cmd_stub(args: argparse.Namespace) -> int:
+    verb = getattr(args, "verb", "command")
+    subverb = getattr(args, "subverb", None)
+    label = f"{verb} {subverb}" if subverb else verb
+    print(f"sthm {label} is not implemented in Phase 0.", file=sys.stderr)
+    return 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the top-level CLI parser for all 7 sthm verbs."""
+    parser = argparse.ArgumentParser(
+        prog="sthm",
+        description="Socio-Technical Health Monitor (leakage-free temporal prediction toolkit).",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    subparsers = parser.add_subparsers(dest="verb", required=True)
+
+    # 1. demo
+    demo_p = subparsers.add_parser("demo", help="Run offline synthetic pipeline demo")
+    demo_p.set_defaults(func=_cmd_demo)
+
+    # 2. verify
+    verify_p = subparsers.add_parser("verify", help="Verify SHA-256 hashes in data/manifest.json")
+    verify_p.add_argument("--manifest", default="data/manifest.json", help="Path to manifest JSON")
+    verify_p.add_argument("--root", default=".", help="Repository root for relative paths")
+    verify_p.set_defaults(func=_cmd_verify)
+
+    # 3. fetch
+    fetch_p = subparsers.add_parser("fetch", help="Fetch raw Apache JIRA or Pony Mail data")
+    fetch_sub = fetch_p.add_subparsers(dest="subverb", required=True)
+    for target in ("jira", "mail"):
+        p = fetch_sub.add_parser(target, help=f"Fetch raw {target} records")
+        p.add_argument("--config", required=True, help="Study config YAML path")
+        p.set_defaults(func=_cmd_stub)
+
+    # 4. build
+    build_p = subparsers.add_parser("build", help="Build derived tables from raw snapshots")
+    build_sub = build_p.add_subparsers(dest="subverb", required=True)
+    for target in ("texts", "cohort", "features"):
+        p = build_sub.add_parser(target, help=f"Build {target} dataset")
+        p.add_argument("--config", required=True, help="Study config YAML path")
+        p.set_defaults(func=_cmd_stub)
+
+    # 5. nlp
+    nlp_p = subparsers.add_parser("nlp", help="Export, score, or ingest transformer NLP outputs")
+    nlp_sub = nlp_p.add_subparsers(dest="subverb", required=True)
+    nlp_export = nlp_sub.add_parser("export", help="Export deduplicated texts for Colab scoring")
+    nlp_export.set_defaults(func=_cmd_stub)
+    nlp_score = nlp_sub.add_parser("score", help="Score exported texts (requires sthm[nlp])")
+    nlp_score.add_argument("--input", help="Input parquet file")
+    nlp_score.add_argument("--print-provenance", help="Print provenance JSON")
+    nlp_score.set_defaults(func=_cmd_nlp_score)
+    nlp_ingest = nlp_sub.add_parser("ingest", help="Ingest scored parquet after hash check")
+    nlp_ingest.set_defaults(func=_cmd_stub)
+
+    # 6. annotate
+    ann_p = subparsers.add_parser("annotate", help="Human annotation sampling and kappa tooling")
+    ann_sub = ann_p.add_subparsers(dest="subverb", required=True)
+    for target in ("sample", "import", "kappa", "links"):
+        p = ann_sub.add_parser(target, help=f"Annotation {target} command")
+        p.set_defaults(func=_cmd_stub)
+
+    # 7. study
+    study_p = subparsers.add_parser("study", help="Run models, unlock test split, or build report")
+    study_sub = study_p.add_subparsers(dest="subverb", required=True)
+    study_run = study_sub.add_parser("run", help="Run study models on a split")
+    study_run.add_argument("--split", required=True, choices=["val", "test"])
+    study_run.add_argument("--config", required=True)
+    study_run.set_defaults(func=_cmd_stub)
+
+    study_unlock = study_sub.add_parser("unlock-test", help="One-shot test split unlock")
+    study_unlock.add_argument("--prereg-tag", required=True)
+    study_unlock.add_argument("--config", required=True)
+    study_unlock.set_defaults(func=_cmd_stub)
+
+    study_report = study_sub.add_parser("report", help="Generate static study report")
+    study_report.add_argument("--config", required=True)
+    study_report.set_defaults(func=_cmd_stub)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point for the `sthm` CLI."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

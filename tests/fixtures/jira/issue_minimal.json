@@ -1,0 +1,96 @@
+{
+  "id": "13000001",
+  "key": "HADOOP-1001",
+  "fields": {
+    "project": {
+      "key": "HADOOP",
+      "name": "Hadoop Common"
+    },
+    "issuetype": {
+      "name": "Bug"
+    },
+    "priority": {
+      "name": "Major"
+    },
+    "status": {
+      "name": "Patch Available"
+    },
+    "resolution": null,
+    "created": "2023-01-01T10:00:00.000+0000",
+    "updated": "2023-01-18T14:30:00.000+0000",
+    "summary": "Synthetic retry timeout in RPC client",
+    "description": "Synthetic ticket description for Phase 0 fixture testing.",
+    "reporter": {
+      "name": "JIRAUSER10001",
+      "displayName": "Synthetic Reporter"
+    },
+    "assignee": {
+      "name": "JIRAUSER10002",
+      "displayName": "Synthetic Assignee"
+    },
+    "components": [
+      {
+        "name": "ipc"
+      }
+    ],
+    "fixVersions": [],
+    "labels": [
+      "synthetic-fixture"
+    ],
+    "issuelinks": [],
+    "comment": {
+      "total": 2,
+      "comments": [
+        {
+          "id": "20001",
+          "author": {
+            "name": "JIRAUSER10001",
+            "displayName": "Synthetic Reporter"
+          },
+          "created": "2023-01-05T12:00:00.000+0000",
+          "body": "Reproduced on synthetic unit harness."
+        },
+        {
+          "id": "20002",
+          "author": {
+            "name": "githubbot",
+            "displayName": "ASF GitHub Bot"
+          },
+          "created": "2023-01-18T14:30:00.000+0000",
+          "body": "Synthetic user opened a new pull request #999."
+        }
+      ]
+    }
+  },
+  "changelog": {
+    "total": 2,
+    "histories": [
+      {
+        "id": "30001",
+        "created": "2023-01-03T09:00:00.000+0000",
+        "items": [
+          {
+            "field": "assignee",
+            "from": null,
+            "fromString": null,
+            "to": "JIRAUSER10002",
+            "toString": "Synthetic Assignee"
+          }
+        ]
+      },
+      {
+        "id": "30002",
+        "created": "2023-01-18T14:30:00.000+0000",
+        "items": [
+          {
+            "field": "status",
+            "from": "1",
+            "fromString": "Open",
+            "to": "10002",
+            "toString": "Patch Available"
+          }
+        ]
+      }
+    ]
+  }
+}

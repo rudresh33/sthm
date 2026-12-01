@@ -1,0 +1,11 @@
+{
+  "sthm-stop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "uv run --project .. --offline python hooks/stop_gate.py",
+        "timeout": 90
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "sthm: Socio-Technical Health Monitor"
+type: software
+version: "0.1.0"
+date-released: "2026-12-02"
+license: Apache-2.0
+repository-code: "https://github.com/rudresh33/sthm"
+authors:
+  - family-names: "Achari"
+    given-names: "Rudresh"
+    email: "rudreshbabanachari@gmail.com"

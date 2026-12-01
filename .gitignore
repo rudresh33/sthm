@@ -1,0 +1,27 @@
+# Default-deny raw and derived data
+data/*
+!data/manifest.json
+
+# Raw and tabular artifacts anywhere outside fixtures
+*.mbox
+*.eml
+*.parquet
+*.jsonl.gz
+!tests/fixtures/**
+
+# Python and uv environments
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Notebooks and editors
+notebooks/.ipynb_checkpoints/
+.vscode/
+.idea/
+*.tmp
