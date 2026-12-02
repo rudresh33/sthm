@@ -108,6 +108,129 @@ def _cmd_fetch_jira(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fetch_mail(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.sources.ponymail import PonyMailAdapter, check_never_fetch
+
+    root = Path(args.root).resolve()
+    config_path = Path(args.config)
+    if not config_path.is_absolute():
+        config_path = root / config_path
+    cfg = load_config(config_path)
+    if cfg.mail is None:
+        print("Error: sources.mail is not configured in study config.", file=sys.stderr)
+        return 2
+
+    selected_lists: tuple[str, ...] | None = None
+    if args.lists is not None:
+        requested = [item.strip() for item in str(args.lists).split(",") if item.strip()]
+        if not requested:
+            print("Error: --lists must specify at least one mailing list.", file=sys.stderr)
+            return 2
+        by_full = {addr.casefold(): addr for addr in cfg.mail.lists}
+        by_local = {addr.split("@", 1)[0].casefold(): addr for addr in cfg.mail.lists}
+        resolved: list[str] = []
+        for item in requested:
+            matched_pat = check_never_fetch(item, cfg.mail.never_fetch_patterns)
+            if matched_pat is not None:
+                print(
+                    f"Error: list matches never_fetch_patterns ({matched_pat}).",
+                    file=sys.stderr,
+                )
+                return 2
+            match = by_full.get(item.casefold()) or by_local.get(item.casefold())
+            if match is None:
+                print(
+                    f"Error: unknown --lists entry; allowed: {list(cfg.mail.lists)}.",
+                    file=sys.stderr,
+                )
+                return 2
+            resolved.append(match)
+        selected_lists = tuple(dict.fromkeys(resolved))
+
+    if args.max_months is not None and args.max_months < 1:
+        print("Error: --max-months must be >= 1.", file=sys.stderr)
+        return 2
+
+    out_dir = Path(args.out_dir)
+    if not out_dir.is_absolute():
+        out_dir = root / out_dir
+
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = root / manifest_path
+
+    adapter = PonyMailAdapter(
+        cfg.mail,
+        snapshot_utc=cfg.snapshot_utc,
+        config_sha256=cfg.config_sha256,
+        manifest_path=manifest_path,
+        repo_root=root,
+        lists=selected_lists,
+        max_months=args.max_months,
+    )
+    meta = adapter.fetch(out_dir, resume=not args.no_resume)
+    print(
+        "STHM fetch mail OK | "
+        f"records={meta.record_count} | "
+        f"files={len(meta.file_paths)} | "
+        f"snapshot_utc={meta.snapshot_utc}"
+    )
+    return 0
+
+
+def _cmd_build_texts(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.text.build import run_build_texts
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    config_path = Path(args.config)
+    if not config_path.is_absolute():
+        config_path = root / config_path
+    cfg = load_config(config_path)
+
+    mail_dir = Path(args.mail_dir)
+    if not mail_dir.is_absolute():
+        mail_dir = root / mail_dir
+
+    jira_dir = Path(args.jira_dir)
+    if not jira_dir.is_absolute():
+        jira_dir = root / jira_dir
+
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = root / manifest_path
+
+    salt_path: Path | None = None
+    if args.salt_path is not None:
+        salt_path = Path(args.salt_path)
+        if not salt_path.is_absolute():
+            salt_path = root / salt_path
+
+    summary = run_build_texts(
+        cfg,
+        raw_mail_dir=mail_dir,
+        raw_jira_dir=jira_dir,
+        root=root,
+        manifest_path=manifest_path,
+        salt_path=salt_path,
+        batch_size=args.batch_size,
+    )
+    print(
+        "STHM build texts OK | "
+        f"emails={summary['emails_kept']}/{summary['emails_raw']} | "
+        f"jira_comments={summary['jira_comments_kept']}/{summary['jira_comments_raw']} | "
+        f"texts={summary['texts_total']} | "
+        f"links={summary['links_total']} | "
+        f"new_exclusions={summary['new_exclusions']}"
+    )
+    return 0
+
+
 def _cmd_build_cohort(args: argparse.Namespace) -> int:
     from sthm.config import load_config
     from sthm.landmark.cohort import run_build_cohort
@@ -211,14 +334,68 @@ def build_parser() -> argparse.ArgumentParser:
 
     fetch_mail = fetch_sub.add_parser("mail", help="Fetch raw mail records")
     fetch_mail.add_argument("--config", required=True, help="Study config YAML path")
-    fetch_mail.set_defaults(func=_cmd_stub)
+    fetch_mail.add_argument(
+        "--lists",
+        default=None,
+        help="Optional comma-separated subset of mailing lists from config",
+    )
+    fetch_mail.add_argument(
+        "--max-months",
+        type=int,
+        default=None,
+        help="Optional active-month cap per list for smoke tests",
+    )
+    fetch_mail.add_argument(
+        "--out-dir",
+        default="data/raw/mail",
+        help="Output directory for raw Pony Mail mbox files",
+    )
+    fetch_mail.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    fetch_mail.add_argument("--root", default=".", help="Repository root for relative paths")
+    fetch_mail.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Ignore existing cursor state and re-fetch configured months",
+    )
+    fetch_mail.set_defaults(func=_cmd_fetch_mail)
 
     # 4. build
     build_p = subparsers.add_parser("build", help="Build derived tables from raw snapshots")
     build_sub = build_p.add_subparsers(dest="subverb", required=True)
     build_texts = build_sub.add_parser("texts", help="Build texts dataset")
     build_texts.add_argument("--config", required=True, help="Study config YAML path")
-    build_texts.set_defaults(func=_cmd_stub)
+    build_texts.add_argument(
+        "--mail-dir",
+        default="data/raw/mail",
+        help="Input directory for raw Pony Mail mbox files",
+    )
+    build_texts.add_argument(
+        "--jira-dir",
+        default="data/raw/jira",
+        help="Input directory for raw JIRA snapshot",
+    )
+    build_texts.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    build_texts.add_argument(
+        "--salt-path",
+        default=None,
+        help="Optional path to local HMAC salt file",
+    )
+    build_texts.add_argument(
+        "--batch-size",
+        type=int,
+        default=5000,
+        help="Parquet writer batch size (default 5000)",
+    )
+    build_texts.add_argument("--root", default=".", help="Repository root for relative paths")
+    build_texts.set_defaults(func=_cmd_build_texts)
 
     build_cohort = build_sub.add_parser("cohort", help="Build cohort dataset")
     build_cohort.add_argument("--config", required=True, help="Study config YAML path")
