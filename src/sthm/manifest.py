@@ -76,6 +76,8 @@ def save_manifest(manifest_path: Path, data: dict[str, Any]) -> None:
 
 def get_git_provenance(repo_root: Path) -> tuple[str, bool]:
     """Return `(short_commit_or_uncommitted, is_dirty)` without failing on fresh repos."""
+    if not (repo_root.resolve() / ".git").exists():
+        return "uncommitted", True
     try:
         rev = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],

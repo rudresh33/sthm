@@ -1,0 +1,115 @@
+schema_version: 1
+status: draft
+study_id: hadoop-stalling-v1
+snapshot_utc: "2026-12-03T00:00:00Z"
+seed: 20261202
+n_jobs: 2
+
+sources:
+  jira:
+    base_url: "https://issues.apache.org/jira"
+    projects: [HADOOP, HDFS, YARN, MAPREDUCE]
+    created_from: "2017-01-01"
+    created_to: "2025-12-31"
+    request_interval_s: 1.0
+    max_results: 100
+    timeout_s: 30.0
+    window_pad_days: 2
+    user_agent: "sthm/0.1.0 (+https://github.com/rudresh33/sthm; mailto:rudreshbabanachari@gmail.com)"
+  mail:
+    lists:
+      - common-dev@hadoop.apache.org
+      - hdfs-dev@hadoop.apache.org
+      - yarn-dev@hadoop.apache.org
+      - mapreduce-dev@hadoop.apache.org
+    never_fetch_patterns: ["*-issues@*", "*-commits@*"]
+    drop_subject_prefixes: ["[jira]", "[GitHub]"]
+    bot_senders: ["Hadoop QA", "ASF GitHub Bot", "Apache Jenkins Server", "dependabot"]
+    request_interval_s: 2.0
+    user_agent: "sthm/0.1.0 (+https://github.com/rudresh33/sthm; mailto:rudreshbabanachari@gmail.com)"
+
+landmark:
+  W_days: 14
+  H_days: 90
+  freeze_rule: >
+    Inspect time-to-first-progress ONLY on tickets with t0 < split.train_end.
+    Keep W=14, H=90 unless training-era stalled prevalence at those values is
+    < 10% or > 60%; if so pick the nearest grid value (W in {7,14,30},
+    H in {60,90,180}) that lands prevalence in [15%, 45%]. Decide once, then freeze.
+  progress_events:
+    status_to: ["In Progress", "Patch Available", "Resolved", "Closed"]
+    resolution_set: true
+    assignee_set_nonempty: true
+    pr_bot_comment:
+      author: "ASF GitHub Bot"
+      regex: "(opened|created) (a )?(new )?pull request"
+  not_progress: [human_comment, label_change, priority_change, description_edit]
+
+cohort:
+  include: unresolved_at_t0
+  require_complete_followup: true
+  dedupe_on: issue_id
+
+split:
+  by: t0
+  train_end: "2022-06-30"
+  val_end: "2023-12-31"
+  embargo_days: 90
+
+features:
+  default: deny
+  model_A_communication:
+    - comment_count
+    - email_count
+    - has_emails
+    - unique_participants
+    - avg_sentiment
+    - neg_message_prop
+  model_B_structural:
+    - project
+    - issue_type
+    - priority_t0
+    - status_t0
+    - has_assignee_t0
+    - n_components_t0
+    - has_fix_version_t0
+    - n_issue_links_t0
+    - description_len_t0
+    - n_changelog_events_pre_t0
+    - days_since_last_changelog_event_t0
+    - reporter_prior_issues_asof_t0
+  forbidden: [watches, votes, updated, resolutiondate, subtasks, "customfield_*"]
+  baselines: [no_skill_prevalence, heuristic_days_since_last_event]
+
+models:
+  learners: [logreg, hist_gbm]
+  grid:
+    logreg: {C: [0.1, 1.0]}
+    hist_gbm: {max_depth: [3, null], learning_rate: [0.05], max_iter: [300]}
+  select_on: validation_average_precision
+
+evaluation:
+  primary_metric: average_precision
+  primary_contrast: C_vs_B
+  sesoi_delta_ap: 0.03
+  secondary_metrics: [roc_auc, brier, balanced_accuracy_at_val_threshold, precision_at_top10pct]
+  bootstrap: {B: 2000, unit: ticket, stratified_by_label: true}
+  alpha: 0.05
+  multiplicity: holm_over_learners
+  secondary_analyses: [email_only_model_A, lexicon_vs_transformer_scores, W_H_sensitivity_grid]
+
+validation:
+  sentiment:
+    n_total: 300
+    n_double: 200
+    n_calibration: 30
+    strata: transformer_predicted_class
+    eras: [train, val]
+  link_audit:
+    n: 150
+    n_overlap: 50
+    strata: [subject_key, body_key]
+  link_recall_probe:
+    n: 100
+    optional: true
+  power_floor_min_test_positives: 100
