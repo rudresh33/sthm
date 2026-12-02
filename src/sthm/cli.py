@@ -52,6 +52,62 @@ def _cmd_nlp_score(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_fetch_jira(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.sources.jira import JiraAdapter
+
+    root = Path(args.root).resolve()
+    config_path = Path(args.config)
+    if not config_path.is_absolute():
+        config_path = root / config_path
+    cfg = load_config(config_path)
+
+    selected_projects: tuple[str, ...] | None = None
+    if args.projects is not None:
+        requested = [item.strip() for item in str(args.projects).split(",") if item.strip()]
+        if not requested:
+            print("Error: --projects must specify at least one project key.", file=sys.stderr)
+            return 2
+        unknown = [p for p in requested if p not in cfg.jira.projects]
+        if unknown:
+            print(
+                f"Error: unknown --projects {unknown}; allowed: {list(cfg.jira.projects)}.",
+                file=sys.stderr,
+            )
+            return 2
+        selected_projects = tuple(dict.fromkeys(requested))
+
+    if args.max_pages is not None and args.max_pages < 1:
+        print("Error: --max-pages must be >= 1.", file=sys.stderr)
+        return 2
+
+    out_dir = Path(args.out_dir)
+    if not out_dir.is_absolute():
+        out_dir = root / out_dir
+
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = root / manifest_path
+
+    adapter = JiraAdapter(
+        cfg.jira,
+        snapshot_utc=cfg.snapshot_utc,
+        config_sha256=cfg.config_sha256,
+        manifest_path=manifest_path,
+        repo_root=root,
+        projects=selected_projects,
+        max_pages=args.max_pages,
+    )
+    meta = adapter.fetch(out_dir, resume=not args.no_resume)
+    print(
+        "STHM fetch jira OK | "
+        f"records={meta.record_count} | "
+        f"files={len(meta.file_paths)} | "
+        f"snapshot_utc={meta.snapshot_utc}"
+    )
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -82,10 +138,41 @@ def build_parser() -> argparse.ArgumentParser:
     # 3. fetch
     fetch_p = subparsers.add_parser("fetch", help="Fetch raw Apache JIRA or Pony Mail data")
     fetch_sub = fetch_p.add_subparsers(dest="subverb", required=True)
-    for target in ("jira", "mail"):
-        p = fetch_sub.add_parser(target, help=f"Fetch raw {target} records")
-        p.add_argument("--config", required=True, help="Study config YAML path")
-        p.set_defaults(func=_cmd_stub)
+
+    fetch_jira = fetch_sub.add_parser("jira", help="Fetch raw jira records")
+    fetch_jira.add_argument("--config", required=True, help="Study config YAML path")
+    fetch_jira.add_argument(
+        "--projects",
+        default=None,
+        help="Optional comma-separated subset of projects from config",
+    )
+    fetch_jira.add_argument(
+        "--max-pages",
+        type=int,
+        default=None,
+        help="Optional page cap per project for smoke tests",
+    )
+    fetch_jira.add_argument(
+        "--out-dir",
+        default="data/raw/jira",
+        help="Output directory for raw JIRA snapshot",
+    )
+    fetch_jira.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    fetch_jira.add_argument("--root", default=".", help="Repository root for relative paths")
+    fetch_jira.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Ignore existing cursor state and start fetch from offset 0",
+    )
+    fetch_jira.set_defaults(func=_cmd_fetch_jira)
+
+    fetch_mail = fetch_sub.add_parser("mail", help="Fetch raw mail records")
+    fetch_mail.add_argument("--config", required=True, help="Study config YAML path")
+    fetch_mail.set_defaults(func=_cmd_stub)
 
     # 4. build
     build_p = subparsers.add_parser("build", help="Build derived tables from raw snapshots")
