@@ -108,6 +108,45 @@ def _cmd_fetch_jira(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_cohort(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.landmark.cohort import run_build_cohort
+
+    root = Path(args.root).resolve()
+    config_path = Path(args.config)
+    if not config_path.is_absolute():
+        config_path = root / config_path
+    cfg = load_config(config_path)
+
+    raw_dir = Path(args.raw_dir)
+    if not raw_dir.is_absolute():
+        raw_dir = root / raw_dir
+
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = root / manifest_path
+
+    audit = run_build_cohort(
+        cfg,
+        raw_dir=raw_dir,
+        root=root,
+        manifest_path=manifest_path,
+    )
+    eras = audit["era_row_counts"]
+    train_prev = audit["train_only_stalled_prevalence"]
+    prev_str = f"{train_prev:.4f}" if isinstance(train_prev, float) else "n/a"
+    print(
+        "STHM build cohort OK | "
+        f"raw={audit['total_raw_issues']} | "
+        f"cohort={audit['admitted_cohort_total']} "
+        f"(train={eras['train']}, val={eras['val']}, "
+        f"test={eras['test']}, embargo={eras['embargo']}) | "
+        f"c06_rate={audit['c06_rate']:.4f} | "
+        f"train_stalled_prev={prev_str}"
+    )
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -177,10 +216,28 @@ def build_parser() -> argparse.ArgumentParser:
     # 4. build
     build_p = subparsers.add_parser("build", help="Build derived tables from raw snapshots")
     build_sub = build_p.add_subparsers(dest="subverb", required=True)
-    for target in ("texts", "cohort", "features"):
-        p = build_sub.add_parser(target, help=f"Build {target} dataset")
-        p.add_argument("--config", required=True, help="Study config YAML path")
-        p.set_defaults(func=_cmd_stub)
+    build_texts = build_sub.add_parser("texts", help="Build texts dataset")
+    build_texts.add_argument("--config", required=True, help="Study config YAML path")
+    build_texts.set_defaults(func=_cmd_stub)
+
+    build_cohort = build_sub.add_parser("cohort", help="Build cohort dataset")
+    build_cohort.add_argument("--config", required=True, help="Study config YAML path")
+    build_cohort.add_argument(
+        "--raw-dir",
+        default="data/raw/jira",
+        help="Input directory for raw JIRA snapshot",
+    )
+    build_cohort.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    build_cohort.add_argument("--root", default=".", help="Repository root for relative paths")
+    build_cohort.set_defaults(func=_cmd_build_cohort)
+
+    build_features = build_sub.add_parser("features", help="Build features dataset")
+    build_features.add_argument("--config", required=True, help="Study config YAML path")
+    build_features.set_defaults(func=_cmd_stub)
 
     # 5. nlp
     nlp_p = subparsers.add_parser("nlp", help="Export, score, or ingest transformer NLP outputs")

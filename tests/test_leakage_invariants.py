@@ -1,0 +1,650 @@
+"""Executable temporal leakage invariants (Invariants 1 through 4) with Poison guard."""
+
+from __future__ import annotations
+
+import random
+from datetime import UTC, datetime
+
+import pytest
+
+from sthm.landmark.cohort import MODEL_B, Admit, LandmarkCfg, admit, build
+from sthm.landmark.labels import label_issue
+from sthm.landmark.replay import (
+    DAY_MS,
+    EXCL_RESOLVED_T0,
+    EXCL_T0_TIE,
+    Exclusion,
+    Inconsistent,
+    build_ctx,
+    norm,
+    parse_issue,
+    reverse_replay,
+)
+
+C0 = 1_577_836_800_000  # 2020-01-01T00:00:00Z
+CFG = LandmarkCfg(
+    snapshot=C0 + 1000 * DAY_MS,
+    created_lo=C0 - 10 * DAY_MS,
+    created_hi=C0 + 400 * DAY_MS,
+)
+T0 = CFG.t0(C0)
+HE = CFG.h_end(C0)
+
+
+def _iso(ms: int) -> str:
+    dt = datetime.fromtimestamp(ms // 1000, UTC)
+    return f"{dt:%Y-%m-%dT%H:%M:%S}.{ms % 1000:03d}+0000"
+
+
+def _boom(*_args: object, **_kwargs: object) -> None:
+    raise AssertionError("forbidden field read")
+
+
+class Poison:
+    """Sentinel placed on forbidden JIRA fields; raises on any read or bool/eq check."""
+
+    __getattribute__ = _boom
+    __bool__ = _boom
+    __eq__ = _boom
+    __iter__ = _boom
+    __len__ = _boom
+    __getitem__ = _boom
+    __hash__ = _boom
+
+
+def _it(
+    field: str,
+    field_id: str,
+    a: tuple[str | None, str | None] | None,
+    b: tuple[str | None, str | None] | None,
+) -> dict[str, object]:
+    a_id, a_s = a or (None, None)
+    b_id, b_s = b or (None, None)
+    return {
+        "field": field,
+        "fieldId": field_id,
+        "from": a_id,
+        "fromString": a_s,
+        "to": b_id,
+        "toString": b_s,
+    }
+
+
+def _copy_st(st: dict[str, object]) -> dict[str, object]:
+    return {
+        "key": st["key"],
+        "pid": st["pid"],
+        "status": st["status"],
+        "resolution": st["resolution"],
+        "priority": st["priority"],
+        "issuetype": st["issuetype"],
+        "assignee": st["assignee"],
+        "reporter": st["reporter"],
+        "comps": dict(st["comps"]),  # type: ignore[arg-type]
+        "fixv": dict(st["fixv"]),  # type: ignore[arg-type]
+        "links": dict(st["links"]),  # type: ignore[arg-type]
+        "desc": st["desc"],
+    }
+
+
+class Sim:
+    """Independent forward JIRA issue simulator serving as oracle for replay tests."""
+
+    def __init__(
+        self, key: str = "HDFS-1", created: int = C0, pid: str = "P1", iid: int = 1
+    ) -> None:
+        self.created = created
+        self.clock = created
+        self.gid = 1000
+        self.iid = iid
+        self.hist: list[dict[str, object]] = []
+        self.cm: list[dict[str, object]] = []
+        self.marks: list[tuple[int, dict[str, object]]] = []
+        self.rw: dict[str, str] = {}
+        self.st: dict[str, object] = {
+            "key": key,
+            "pid": pid,
+            "status": ("1", "Open"),
+            "resolution": None,
+            "priority": ("3", "Major"),
+            "issuetype": ("1", "Bug"),
+            "assignee": None,
+            "reporter": "u1",
+            "comps": {},
+            "fixv": {},
+            "links": {},
+            "desc": "",
+        }
+        self.birth = _copy_st(self.st)
+
+    def at(self, ms: int) -> Sim:
+        assert ms >= self.clock
+        self.clock = ms
+        return self
+
+    def _g(self, *items: dict[str, object]) -> Sim:
+        self.gid += 1
+        self.hist.append({"id": str(self.gid), "created": _iso(self.clock), "items": list(items)})
+        self.marks.append((self.clock, _copy_st(self.st)))
+        return self
+
+    def set_tok(self, f: str, new: tuple[str, str]) -> Sim:
+        old = self.st[f]
+        if old == new:
+            return self
+        self.st[f] = new
+        return self._g(_it(f, f, old, new))  # type: ignore[arg-type]
+
+    def status(self, i: str, name: str) -> Sim:
+        return self.set_tok("status", (i, name))
+
+    def assign(self, user: str | None) -> Sim:
+        old = self.st["assignee"]
+        if old == user:
+            return self
+        self.st["assignee"] = user
+        return self._g(
+            _it(
+                "assignee",
+                "assignee",
+                None if old is None else (str(old), str(old)),
+                None if user is None else (user, user),
+            )
+        )
+
+    def set_reporter(self, user: str | None) -> Sim:
+        old = self.st["reporter"]
+        if old == user:
+            return self
+        self.st["reporter"] = user
+        return self._g(
+            _it(
+                "reporter",
+                "reporter",
+                None if old is None else (str(old), str(old)),
+                None if user is None else (user, user),
+            )
+        )
+
+    def resolve(self, res: tuple[str, str] = ("1", "Fixed")) -> Sim:
+        old_s, old_r = self.st["status"], self.st["resolution"]
+        self.st["status"] = ("5", "Resolved")
+        self.st["resolution"] = res
+        return self._g(
+            _it("status", "status", old_s, ("5", "Resolved")),  # type: ignore[arg-type]
+            _it("resolution", "resolution", old_r, res),  # type: ignore[arg-type]
+        )
+
+    def reopen(self) -> Sim:
+        old_s, old_r = self.st["status"], self.st["resolution"]
+        self.st["status"] = ("4", "Reopened")
+        self.st["resolution"] = None
+        return self._g(
+            _it("status", "status", old_s, ("4", "Reopened")),  # type: ignore[arg-type]
+            _it("resolution", "resolution", old_r, None),  # type: ignore[arg-type]
+        )
+
+    def _set(self, f: str, fid: str, target: dict[str, str], eid: str, name: str) -> Sim:
+        add = eid not in target
+        if add:
+            target[eid] = name
+            return self._g(_it(f, fid, None, (eid, name)))
+        target.pop(eid)
+        return self._g(_it(f, fid, (eid, name), None))
+
+    def comp(self, idx: int) -> Sim:
+        return self._set("Component", "components", self.st["comps"], str(idx), f"c{idx}")  # type: ignore[arg-type]
+
+    def fixv(self, idx: int) -> Sim:
+        return self._set("Fix Version", "fixVersions", self.st["fixv"], str(idx), f"v{idx}")  # type: ignore[arg-type]
+
+    def link(self, key: str) -> Sim:
+        return self._set(
+            "Link",
+            "issuelinks",
+            self.st["links"],  # type: ignore[arg-type]
+            key,
+            f"This issue relates to {key}",
+        )
+
+    def swap_comp(self, old_idx: int, new_idx: int) -> Sim:
+        comps: dict[str, str] = self.st["comps"]  # type: ignore[assignment]
+        comps.pop(str(old_idx))
+        comps[str(new_idx)] = f"c{new_idx}"
+        return self._g(
+            _it("Component", "components", (str(old_idx), f"c{old_idx}"), None),
+            _it("Component", "components", None, (str(new_idx), f"c{new_idx}")),
+        )
+
+    def desc(self, text: str) -> Sim:
+        old = str(self.st["desc"])
+        if old == text:
+            return self
+        self.st["desc"] = text
+        return self._g(_it("description", "description", (None, old), (None, text)))
+
+    def move(self, key: str, pid: str, *, log: bool = True) -> Sim:
+        old_k, old_p = str(self.st["key"]), str(self.st["pid"])
+        self.st["key"] = key
+        self.st["pid"] = pid
+        items: list[dict[str, object]] = [
+            _it("Key", "key", (None, old_k), (None, key)),
+            _it("project", "project", (old_p, "p"), (pid, "p")),
+        ]
+        comps: dict[str, str] = self.st["comps"]  # type: ignore[assignment]
+        if log:
+            items.extend(_it("Component", "components", (e, n), None) for e, n in comps.items())
+        self.st["comps"] = {}
+        return self._g(*items)
+
+    def bot_pr(self, text: str = "GitHub user x opened a new pull request #1") -> Sim:
+        self.cm.append(
+            {
+                "author": {"name": "githubbot", "displayName": "ASF GitHub Bot"},
+                "created": _iso(self.clock),
+                "body": text,
+                "updated": Poison(),
+            }
+        )
+        return self
+
+    def human_comment(self, text: str = "Checking logs on synthetic harness.") -> Sim:
+        self.cm.append(
+            {
+                "author": {"name": "u2", "displayName": "User Two"},
+                "created": _iso(self.clock),
+                "body": text,
+                "updated": Poison(),
+            }
+        )
+        return self
+
+    def drop(self, name: str, eid: str) -> Sim:
+        target: dict[str, str] = self.st[name]  # type: ignore[assignment]
+        target.pop(eid)
+        self.marks.append((self.clock, _copy_st(self.st)))
+        return self
+
+    def rewrite_snapshot(self, field: str, value: str) -> Sim:
+        self.rw[field] = value
+        return self
+
+    def truth(self, ms: int, side: str) -> dict[str, object]:
+        ok = [m for c, m in self.marks if (c <= ms if side == "right" else c < ms)]
+        return ok[-1] if ok else self.birth
+
+    def doc(self) -> dict[str, object]:
+        st = self.st
+
+        def _tk(t: object) -> dict[str, object] | None:
+            if t is None:
+                return None
+            tid, tname = t  # type: ignore[misc]
+            return {"id": tid, "name": tname}
+
+        def _us(field: str, val: object) -> dict[str, object] | None:
+            if val is None:
+                return None
+            tok = self.rw.get(field, str(val))
+            return {"name": tok, "key": tok}
+
+        key_str = str(st["key"])
+        comps: dict[str, str] = st["comps"]  # type: ignore[assignment]
+        fixv: dict[str, str] = st["fixv"]  # type: ignore[assignment]
+        links: dict[str, str] = st["links"]  # type: ignore[assignment]
+
+        fields: dict[str, object] = {
+            "created": _iso(self.created),
+            "status": _tk(st["status"]),
+            "resolution": _tk(st["resolution"]),
+            "priority": _tk(st["priority"]),
+            "issuetype": _tk(st["issuetype"]),
+            "project": {"id": st["pid"], "key": key_str.rsplit("-", 1)[0]},
+            "assignee": _us("assignee", st["assignee"]),
+            "reporter": _us("reporter", st["reporter"]),
+            "summary": "s",
+            "description": st["desc"],
+            "components": [{"id": i, "name": n} for i, n in comps.items()],
+            "fixVersions": [{"id": i, "name": n} for i, n in fixv.items()],
+            "issuelinks": [
+                {
+                    "type": {"name": "Relates", "outward": "relates to", "inward": "relates to"},
+                    "outwardIssue": {"key": k},
+                }
+                for k in links
+            ],
+            "labels": [],
+            "comment": {"total": len(self.cm), "comments": self.cm},
+        }
+        for forbidden in (
+            "watches",
+            "votes",
+            "updated",
+            "resolutiondate",
+            "subtasks",
+            "customfield_10100",
+        ):
+            fields[forbidden] = Poison()
+        return {
+            "id": str(self.iid),
+            "key": key_str,
+            "fields": fields,
+            "changelog": {"total": len(self.hist), "histories": self.hist},
+        }
+
+
+def _proj(st: dict[str, object]) -> tuple[object, ...]:
+    status_tok: tuple[str, str] = st["status"]  # type: ignore[assignment]
+    return (
+        st["key"],
+        len(st["comps"]),  # type: ignore[arg-type]
+        len(st["fixv"]),  # type: ignore[arg-type]
+        len(st["links"]),  # type: ignore[arg-type]
+        st["assignee"] is not None,
+        status_tok[1],
+        st["resolution"] is None,
+        len(norm(str(st["desc"]))),
+    )
+
+
+def _projf(f: object) -> tuple[object, ...]:
+    return (
+        f.key,  # type: ignore[attr-defined]
+        f.n_comps,  # type: ignore[attr-defined]
+        f.n_fixv,  # type: ignore[attr-defined]
+        f.n_links,  # type: ignore[attr-defined]
+        f.has_assignee,  # type: ignore[attr-defined]
+        f.status[1],  # type: ignore[attr-defined]
+        f.resolution == (None, None),  # type: ignore[attr-defined]
+        f.desc_len,  # type: ignore[attr-defined]
+    )
+
+
+def _run(sim: Sim) -> tuple[dict[str, object], object, object, object, object]:
+    iss = parse_issue(sim.doc())
+    ctx = build_ctx([iss])
+    adm = admit(iss, CFG, ctx)
+    assert isinstance(adm, Admit), adm
+    return adm.row.x(), adm.rp, label_issue(iss, adm.rp, CFG, ctx), iss, ctx
+
+
+_PRE = [
+    lambda s, r: s.comp(r.randint(1, 5)),
+    lambda s, r: s.assign(r.choice(["u2", None])),
+    lambda s, r: s.desc("d" * r.randint(0, 60)),
+    lambda s, r: s.link(f"HDFS-{r.randint(2, 9)}"),
+    lambda s, r: s.status(*r.choice([("3", "In Progress"), ("1", "Open")])),
+]
+_FUT = _PRE + [
+    lambda s, r: s.reopen() if s.st["resolution"] else s.resolve(),
+    lambda s, r: s.fixv(r.randint(1, 3)),
+    lambda s, r: s.bot_pr(),
+    lambda s, r: (
+        s.move(f"YARN-{r.randint(10, 99)}", "P3") if str(s.st["key"]).startswith("HDFS") else s
+    ),
+]
+
+
+def _scenario(seed: int, fut: int = 0, tail: int = 0) -> Sim:
+    sim = Sim()
+    rng = random.Random(seed)
+    for t_off in sorted(rng.sample(range(1, 12 * DAY_MS), rng.randint(0, 6))):
+        sim.at(C0 + t_off)
+        rng.choice(_PRE)(sim, rng)
+    for idx, (lo, hi, k) in enumerate(((T0, HE, fut), (HE + 1, HE + 300 * DAY_MS, tail))):
+        q_rng = random.Random(seed * 1009 + idx * 97 + k)
+        for ts in sorted(q_rng.sample(range(lo, hi), q_rng.randint(0, 8))):
+            sim.at(ts)
+            q_rng.choice(_FUT)(sim, q_rng)
+    return sim
+
+
+# (1) Future-perturbation invariance: every ts >= t0 perturbed, features unchanged
+def test_1_future_perturbation_invariance() -> None:
+    for seed in range(30):
+        a, b = _scenario(seed, 1, 1), _scenario(seed, 2, 2)
+        (xa, ra, *_), (xb, rb, *_) = _run(a), _run(b)
+        assert xa == xb, f"seed={seed}"
+        assert ra.t0 == rb.t0 and ra.birth == rb.birth, f"seed={seed}"  # type: ignore[attr-defined]
+        assert _projf(ra.t0) == _proj(a.truth(T0, "left")), f"seed={seed}"  # type: ignore[attr-defined]
+        assert _projf(rb.t0) == _proj(b.truth(T0, "left")), f"seed={seed}"  # type: ignore[attr-defined]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", range(120))
+def test_1_future_perturbation_stress_slow(seed: int) -> None:
+    a, b = _scenario(seed, 1, 1), _scenario(seed, 2, 2)
+    (xa, ra, *_), (xb, rb, *_) = _run(a), _run(b)
+    assert xa == xb
+    assert ra.t0 == rb.t0 and ra.birth == rb.birth  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("delta,expected_n", [(-1, 1), (0, 0), (1, 0)])
+def test_1b_boundary_ts_eq_t0(delta: int, expected_n: int) -> None:
+    assert _run(Sim().at(T0 + delta).comp(8))[0]["n_components_t0"] == expected_n
+    lab = _run(Sim().at(T0 + delta).assign("u2"))[2]
+    assert (lab is EXCL_T0_TIE) is (delta == 0)
+
+
+def test_1c_reporter_prior_strict_and_future_invariant() -> None:
+    def prior(offs: list[int]) -> int:
+        issues = [
+            parse_issue(Sim(f"HDFS-{i}", created=C0 + off, iid=i).doc())
+            for i, off in enumerate([0, *offs], 1)
+        ]
+        return {
+            row.iid: row.reporter_prior_issues_asof_t0 for row, _ in build(lambda: issues, CFG)
+        }[1]
+
+    assert prior([]) == 0
+    assert prior([-DAY_MS, -2 * DAY_MS]) == 2
+    assert prior([14 * DAY_MS - 1]) == 1
+    assert prior([14 * DAY_MS, 14 * DAY_MS + 1, 200 * DAY_MS]) == 0
+
+    # Post-t0 reporter changes and GDPR rewrite on focal issue must not leak or go negative
+    focal_gdpr = Sim("HDFS-1", created=C0, iid=1).rewrite_snapshot("reporter", "JIRAUSER99")
+    other_pre_stay = Sim("HDFS-2", created=C0 - 3 * DAY_MS, iid=2)
+    other_post = Sim("HDFS-3", created=C0 - DAY_MS, iid=3).at(C0 + 20 * DAY_MS).set_reporter("u9")
+    other_pre_away = (
+        Sim("HDFS-4", created=C0 - 2 * DAY_MS, iid=4).at(C0 + 2 * DAY_MS).set_reporter("u9")
+    )
+    issues = [
+        parse_issue(s.doc()) for s in (focal_gdpr, other_pre_stay, other_post, other_pre_away)
+    ]
+    res = {row.iid: row.reporter_prior_issues_asof_t0 for row, _ in build(lambda: issues, CFG)}
+    assert res[1] == 0
+    assert res[3] == 1  # only other_pre_stay still belongs to u1 at other_post's t0
+
+
+# (2) Post-horizon label invariance: every ts > t0 + H perturbed, label unchanged
+def test_2_post_horizon_label_invariance() -> None:
+    for seed in range(30):
+        a, b = _scenario(seed, 5, 1), _scenario(seed, 5, 2)
+        (_, ra, la, *_), (_, rb, lb, *_) = _run(a), _run(b)
+        assert not isinstance(la, Exclusion) and la == lb, f"seed={seed}"
+        assert ra.h == rb.h, f"seed={seed}"  # type: ignore[attr-defined]
+        assert _projf(ra.h) == _proj(a.truth(HE, "right")), f"seed={seed}"  # type: ignore[attr-defined]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", range(120))
+def test_2_post_horizon_stress_slow(seed: int) -> None:
+    a, b = _scenario(seed, 5, 1), _scenario(seed, 5, 2)
+    (_, ra, la, *_), (_, rb, lb, *_) = _run(a), _run(b)
+    assert not isinstance(la, Exclusion) and la == lb
+    assert ra.h == rb.h  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("off,expected_y", [(0, 0), (1, 1)])
+def test_2b_horizon_boundary_and_non_qualifying_events(off: int, expected_y: int) -> None:
+    assert _run(Sim().at(HE + off).assign("u2"))[2].y == expected_y  # type: ignore[attr-defined]
+    # Human comments and priority/description edits inside (t0, hE] never count as progress
+    stalled = (
+        Sim()
+        .at(T0 + DAY_MS)
+        .human_comment("Still investigating")
+        .set_tok("priority", ("2", "Critical"))
+        .desc("edited")
+    )
+    assert _run(stalled)[2].y == 1  # type: ignore[attr-defined]
+
+
+# (3) Pre-t0 sensitivity: pre-t0 events move target feature, nothing else, and never label
+_MUT = {
+    "n_components_t0": lambda s: s.comp(9),
+    "has_fix_version_t0": lambda s: s.fixv(9),
+    "n_issue_links_t0": lambda s: s.link("HDFS-77"),
+    "has_assignee_t0": lambda s: s.assign("u9"),
+    "status_t0": lambda s: s.status("3", "In Progress"),
+    "description_len_t0": lambda s: s.desc("y" * 41),
+    "priority_t0": lambda s: s.set_tok("priority", ("2", "Critical")),
+    "issue_type": lambda s: s.set_tok("issuetype", ("2", "Improvement")),
+    "project": lambda s: s.move("YARN-2", "P3"),
+}
+
+
+def _mid(sim: Sim) -> Sim:
+    return sim.at(T0 + DAY_MS).status("10002", "Patch Available").at(T0 + 5 * DAY_MS).assign("u2")
+
+
+@pytest.mark.parametrize("name", _MUT)
+def test_3_pre_t0_sensitivity(name: str) -> None:
+    base = _mid(Sim())
+    mut = _mid(_MUT[name](Sim().at(C0 + 13 * DAY_MS)))
+    (xb, _, lb, *_), (xm, _, lm, *_) = _run(base), _run(mut)
+    assert xb[name] != xm[name]
+    free = set(MODEL_B) - {name, "n_changelog_events_pre_t0", "days_since_last_changelog_event_t0"}
+    assert all(xb[k] == xm[k] for k in free)
+    assert lb == lm
+
+
+# (4) Creation-time round-trip consistency across edge cases + corruption routing -> C06
+_SC = {
+    "moved": lambda: (
+        Sim("HADOOP-5", pid="P0")
+        .at(C0 + 2 * DAY_MS)
+        .comp(1)
+        .at(C0 + 5 * DAY_MS)
+        .move("HDFS-9", "P1")
+        .at(C0 + 20 * DAY_MS)
+        .comp(2)
+        .at(C0 + 40 * DAY_MS)
+        .move("YARN-3", "P2")
+    ),
+    "multi_comp": lambda: (
+        Sim()
+        .at(C0 + DAY_MS)
+        .comp(1)
+        .comp(2)
+        .at(C0 + 3 * DAY_MS)
+        .comp(1)
+        .at(C0 + 9 * DAY_MS)
+        .comp(3)
+        .at(C0 + 30 * DAY_MS)
+        .swap_comp(2, 4)
+    ),
+    "reopened": lambda: (
+        Sim()
+        .at(C0 + 3 * DAY_MS)
+        .resolve()
+        .at(C0 + 10 * DAY_MS)
+        .reopen()
+        .at(C0 + 50 * DAY_MS)
+        .resolve()
+        .at(C0 + 70 * DAY_MS)
+        .reopen()
+    ),
+    "same_ms": lambda: (
+        Sim()
+        .at(C0 + 20 * DAY_MS)
+        .status("3", "In Progress")
+        .status("10002", "Patch Available")
+        .status("1", "Open")
+    ),
+    "gdpr": lambda: (
+        Sim().at(C0 + 2 * DAY_MS).assign("jdoe").rewrite_snapshot("assignee", "JIRAUSER9")
+    ),
+    "silent_post": lambda: (
+        Sim().at(C0 + 30 * DAY_MS).fixv(1).at(C0 + 200 * DAY_MS).drop("fixv", "1")
+    ),
+}
+
+
+@pytest.mark.parametrize("name", _SC)
+def test_4_round_trip(name: str) -> None:
+    sim = _SC[name]()
+    iss = parse_issue(sim.doc())
+    ctx = build_ctx([iss])
+    rp = reverse_replay(iss, T0, HE, ctx, verify_forward=True)
+    assert _projf(rp.birth) == _proj(sim.birth)
+    assert _projf(rp.t0) == _proj(sim.truth(T0, "left"))
+    if name != "silent_post":
+        assert _projf(rp.h) == _proj(sim.truth(HE, "right"))
+
+
+@pytest.mark.parametrize(
+    "name,how",
+    [("reopened", "flip_from"), ("multi_comp", "drop_group"), ("moved", "short_total")],
+)
+def test_4b_corruption_routes_to_c06(name: str, how: str) -> None:
+    doc = _SC[name]().doc()
+    histories: list[dict[str, object]] = doc["changelog"]["histories"]  # type: ignore[index]
+    if how == "flip_from":
+        item = next(
+            it
+            for grp in reversed(histories)
+            for it in grp["items"]  # type: ignore[attr-defined]
+            if it["field"] == "status"
+        )
+        item["from"] = "999"
+    elif how == "drop_group":
+        histories.pop(len(histories) // 2)
+    else:
+        doc["changelog"]["total"] += 1  # type: ignore[index]
+    iss = parse_issue(doc)
+    ctx = build_ctx([iss])
+    with pytest.raises(Inconsistent):
+        reverse_replay(iss, T0, HE, ctx)
+    res = admit(iss, CFG, ctx)
+    assert isinstance(res, Exclusion) and res.rule_id == "C06_replay_inconsistent"
+
+
+def test_4c_silent_drop_routing_and_r9_label_conflict() -> None:
+    ok = Sim().at(C0 + 30 * DAY_MS).fixv(1).at(C0 + 200 * DAY_MS).drop("fixv", "1")
+    bad = Sim().at(C0 + 3 * DAY_MS).fixv(1).at(C0 + 200 * DAY_MS).drop("fixv", "1")
+    mv = Sim().at(C0 + 3 * DAY_MS).comp(1).at(C0 + 5 * DAY_MS).move("HDFS-9", "P2", log=False)
+
+    def _adm(sim: Sim) -> object:
+        iss = parse_issue(sim.doc())
+        return admit(iss, CFG, build_ctx([iss]))
+
+    assert isinstance(_adm(ok), Admit)
+    bad_res = _adm(bad)
+    assert isinstance(bad_res, Exclusion) and bad_res.rule_id == "C06_replay_inconsistent"
+    assert isinstance(_adm(mv), Admit)
+
+    # R9: zero qualifying events in (t0, hE] while resolved at hE -> C06 label_state_conflict
+    sim_r9 = Sim().at(C0 + 2 * DAY_MS).resolve()
+    iss_r9 = parse_issue(sim_r9.doc())
+    ctx_r9 = build_ctx([iss_r9])
+    shifted_cfg = LandmarkCfg(
+        snapshot=CFG.snapshot,
+        created_lo=CFG.created_lo,
+        created_hi=CFG.created_hi,
+        w_days=5,
+        h_days=90,
+    )
+    rp_r9 = reverse_replay(iss_r9, shifted_cfg.t0(C0), shifted_cfg.h_end(C0), ctx_r9)
+    lab_r9 = label_issue(iss_r9, rp_r9, shifted_cfg, ctx_r9)
+    assert isinstance(lab_r9, Exclusion)
+    assert lab_r9.rule_id == "C06_replay_inconsistent"
+    assert lab_r9.sub == "label_state_conflict"
+
+
+def test_4d_resolved_pre_t0_reopened_post_t0_is_excluded() -> None:
+    sim = Sim().at(C0 + 3 * DAY_MS).resolve().at(C0 + 20 * DAY_MS).reopen()
+    assert sim.st["resolution"] is None
+    iss = parse_issue(sim.doc())
+    res = admit(iss, CFG, build_ctx([iss]))
+    assert res is EXCL_RESOLVED_T0
+    assert res.rule_id == "C01_resolved_before_t0"
