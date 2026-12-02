@@ -44,6 +44,27 @@ class JiraSourceConfig:
 
 
 @dataclass(frozen=True)
+class MailSourceConfig:
+    """Validated configuration for the Apache Pony Mail source."""
+
+    base_url: str = "https://lists.apache.org"
+    lists: tuple[str, ...] = ()
+    never_fetch_patterns: tuple[str, ...] = ("*-issues@*", "*-commits@*")
+    drop_subject_prefixes: tuple[str, ...] = ("[jira]", "[GitHub]")
+    bot_senders: tuple[str, ...] = (
+        "Hadoop QA",
+        "ASF GitHub Bot",
+        "Apache Jenkins Server",
+        "dependabot",
+    )
+    request_interval_s: float = 2.0
+    user_agent: str = ""
+    timeout_s: float = 60.0
+    date_from: str | None = None
+    date_to: str | None = None
+
+
+@dataclass(frozen=True)
 class StudyConfig:
     """Validated study configuration and its deterministic SHA-256 digest."""
 
@@ -57,6 +78,7 @@ class StudyConfig:
     raw: dict[str, Any]
     config_sha256: str
     source_path: Path | None = None
+    mail: MailSourceConfig | None = None
 
 
 def configure_thread_limits(n_jobs: int = 2) -> None:
@@ -221,6 +243,114 @@ def _validate_jira_block(jira_raw: Any, top_level_ua: Any) -> JiraSourceConfig:
     )
 
 
+def _require_str_tuple(
+    value: Any,
+    field_name: str,
+    *,
+    default: tuple[str, ...],
+) -> tuple[str, ...]:
+    if value is None:
+        return default
+    if not isinstance(value, list):
+        raise ValueError(f"{field_name} must be a list")
+    return tuple(_require_non_empty_str(item, f"{field_name}[]") for item in value)
+
+
+def _validate_mail_block(
+    mail_raw: Any,
+    top_level_ua: Any,
+    jira_cfg: JiraSourceConfig,
+) -> MailSourceConfig:
+    if not isinstance(mail_raw, Mapping):
+        raise ValueError("sources.mail must be a mapping")
+
+    base_url_raw = _require_non_empty_str(
+        mail_raw.get("base_url", "https://lists.apache.org"),
+        "sources.mail.base_url",
+    )
+    if not (base_url_raw.startswith("http://") or base_url_raw.startswith("https://")):
+        raise ValueError("sources.mail.base_url must start with http:// or https://")
+    base_url = base_url_raw.rstrip("/")
+
+    lists_raw = mail_raw.get("lists")
+    if not isinstance(lists_raw, list) or not lists_raw:
+        raise ValueError("sources.mail.lists must be a non-empty list")
+    seen_lists: set[str] = set()
+    lists: list[str] = []
+    for item in lists_raw:
+        addr = _require_non_empty_str(item, "sources.mail.lists[]")
+        if addr.count("@") != 1:
+            raise ValueError(f"sources.mail.lists[] must be local@domain, got {addr!r}")
+        local, domain = addr.split("@", 1)
+        if not local or not domain:
+            raise ValueError(f"sources.mail.lists[] must have non-empty local and domain: {addr!r}")
+        key = addr.casefold()
+        if key in seen_lists:
+            raise ValueError(f"sources.mail.lists contains duplicate list {addr!r}")
+        seen_lists.add(key)
+        lists.append(addr)
+
+    never_fetch_patterns = _require_str_tuple(
+        mail_raw.get("never_fetch_patterns"),
+        "sources.mail.never_fetch_patterns",
+        default=("*-issues@*", "*-commits@*"),
+    )
+    drop_subject_prefixes = _require_str_tuple(
+        mail_raw.get("drop_subject_prefixes"),
+        "sources.mail.drop_subject_prefixes",
+        default=("[jira]", "[GitHub]"),
+    )
+    bot_senders = _require_str_tuple(
+        mail_raw.get("bot_senders"),
+        "sources.mail.bot_senders",
+        default=("Hadoop QA", "ASF GitHub Bot", "Apache Jenkins Server", "dependabot"),
+    )
+
+    interval = _require_number(
+        mail_raw.get("request_interval_s", 2.0),
+        "sources.mail.request_interval_s",
+    )
+    if interval < 0.0:
+        raise ValueError("sources.mail.request_interval_s must be >= 0.0")
+
+    ua_raw = mail_raw.get("user_agent")
+    if ua_raw is None:
+        ua_raw = top_level_ua if top_level_ua is not None else jira_cfg.user_agent
+    user_agent = _require_non_empty_str(ua_raw, "sources.mail.user_agent")
+
+    timeout_s = _require_number(mail_raw.get("timeout_s", 60.0), "sources.mail.timeout_s")
+    if timeout_s <= 0.0:
+        raise ValueError("sources.mail.timeout_s must be > 0.0")
+
+    date_from_raw = mail_raw.get("date_from")
+    date_to_raw = mail_raw.get("date_to")
+    date_from = (
+        _parse_iso_date(date_from_raw, "sources.mail.date_from")
+        if date_from_raw is not None
+        else jira_cfg.created_from
+    )
+    date_to = (
+        _parse_iso_date(date_to_raw, "sources.mail.date_to")
+        if date_to_raw is not None
+        else jira_cfg.created_to
+    )
+    if date.fromisoformat(date_from) > date.fromisoformat(date_to):
+        raise ValueError("sources.mail.date_from must be <= sources.mail.date_to")
+
+    return MailSourceConfig(
+        base_url=base_url,
+        lists=tuple(lists),
+        never_fetch_patterns=never_fetch_patterns,
+        drop_subject_prefixes=drop_subject_prefixes,
+        bot_senders=bot_senders,
+        request_interval_s=interval,
+        user_agent=user_agent,
+        timeout_s=timeout_s,
+        date_from=date_from,
+        date_to=date_to,
+    )
+
+
 def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfig:
     """Validate raw parsed YAML dictionary and return an immutable StudyConfig."""
     if not isinstance(data, dict):
@@ -248,6 +378,11 @@ def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfi
     if not isinstance(sources, Mapping):
         raise ValueError("sources must be a mapping")
     jira_cfg = _validate_jira_block(sources.get("jira"), data.get("user_agent"))
+    mail_cfg = (
+        _validate_mail_block(sources.get("mail"), data.get("user_agent"), jira_cfg)
+        if sources.get("mail") is not None
+        else None
+    )
 
     if "features" in data:
         _validate_features_block(data["features"])
@@ -261,6 +396,7 @@ def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfi
         seed=seed,
         n_jobs=n_jobs,
         jira=jira_cfg,
+        mail=mail_cfg,
         raw=dict(data),
         config_sha256=config_sha256,
         source_path=source_path,
