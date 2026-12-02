@@ -1,4 +1,3184 @@
 {
-  "schema_version": 1,
-  "entries": []
+  "entries": [
+    {
+      "bytes": 413824,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:53:39Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-0.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "019e8ccd98a90c3e2b56605e43c7883c9b07c6e0b2db97387e2d43f812143853"
+    },
+    {
+      "bytes": 379871,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:27Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ed80527b19f42de6c471ffc9677aa1fee85c5e41f8f1cb6d8ca325559a5ad0b2"
+    },
+    {
+      "bytes": 407507,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "cc360f5688621eb6ab4163ac503844cc6c73a608e59c6830b62f9c8793ecfe69"
+    },
+    {
+      "bytes": 375167,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:03Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "eafa5c2d9832523413b47b7eb8bdbea06c4f17535e15dd6e895255edee9e4224"
+    },
+    {
+      "bytes": 464301,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:06Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "8b3a6c1a5a5f9921060530187ae20f4d706c14c4df0ba56d8475cf43468409a3"
+    },
+    {
+      "bytes": 393769,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:09Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7b9b1fb07ebf3e1b38a36e8cd9dac0aa511de13915c0923aea9b7b744a2a9ae0"
+    },
+    {
+      "bytes": 433478,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a40d42107b44f9145934cb2fd335230205063736d519604579364e79cb9d0b57"
+    },
+    {
+      "bytes": 468254,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:17Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b521d9da93b41c95133f2dcab08986d8e2506b79fb7e03703d21b63b95328a48"
+    },
+    {
+      "bytes": 473846,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ff316e471b69ca60fa3484da187b697fa7958cd2e2e4ae711f8b1a69dbec8462"
+    },
+    {
+      "bytes": 377171,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:23Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "e5f4930e18ce614d0b61782274394bb59c6856ca743606d43f6b526c297da5ac"
+    },
+    {
+      "bytes": 425539,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:26Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "81f5d5f9c5cc15a575ad27b9a5e98bbb1339b1135a7c808be6832aa25916f872"
+    },
+    {
+      "bytes": 658849,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:30Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-1900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d01393892346e56dd87f661ae592a58426566d27d4b55b459df9c57223a3605e"
+    },
+    {
+      "bytes": 473283,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:31Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a78b54181d1ea9cda4a58e6be9da18dc32a0e5fef911c62e7b1feb2b0dab978b"
+    },
+    {
+      "bytes": 487795,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:34Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a204bbd68f2e0671cd22aba618df29219adff73e66285b506432101a8f3efe4e"
+    },
+    {
+      "bytes": 406419,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:37Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "83bcb0a10dbfa9d9bafa46dffa11b44d47e0d3488a9727dcb1f320e00120614a"
+    },
+    {
+      "bytes": 407218,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:41Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "3de4c1df2efb00c1667e9ab5a3c61b7091fa1f9902b3ce2296dbba2a48d751d9"
+    },
+    {
+      "bytes": 379495,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:45Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2047953d2f5e1d3f24592b8e32506e8adc8855a086d4b8bc6d5df45419287328"
+    },
+    {
+      "bytes": 295194,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:48Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f5865b99ae66e0a136b2d7507d695a541dad69332c52c50719ffa92163ea70c2"
+    },
+    {
+      "bytes": 298254,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:52Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "4a7415724994411b95450e0b65d61dd635dffe76774d0e6e8cb42f60d3d6a87c"
+    },
+    {
+      "bytes": 299544,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:55Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "dcea2bb2061a864260712ba5f7584758d3462286d2b5c4de352671a703713ebf"
+    },
+    {
+      "bytes": 327152,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:57:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "55bfe2d2a8199b65ebcbcc17725f844658ba59ca0fd979ecb3a1ba9ea0db64ad"
+    },
+    {
+      "bytes": 265122,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:03Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a45586941d9649292df8844cbe2718557ed92cfe97aadb46bed0e56d9ef22b13"
+    },
+    {
+      "bytes": 292302,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:06Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-2900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "26be6b32e52f6f91f872d7d150022f908510c26525a0b69375b8055b5af8bf95"
+    },
+    {
+      "bytes": 357364,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:34Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b8335a3fa08d943dcaa8564d9a63c06c3e68c3ccd2829a6e55f29032889903f8"
+    },
+    {
+      "bytes": 401446,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:10Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5b1f49f0461e98ecd90ea05314b96ac85b8884cc9b1f4daa16f66b92eef4d60d"
+    },
+    {
+      "bytes": 309140,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:15Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f332e8c1fdd68dc124fa5223efacb0d27fe73afcb9d94a40b77c3f35e611aa74"
+    },
+    {
+      "bytes": 306429,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "6eb8dde83dff83aea18b1e2ab458ededa052cb1c6af1dddbc13db9f9c3b49621"
+    },
+    {
+      "bytes": 282272,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:27Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b3feca0ab8d8d1361d92c1586bf4ac5687b58ace16e5a6d11b73fe63b542f599"
+    },
+    {
+      "bytes": 242656,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:32Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ae8916ff08c1312f7319376c73d947a58a04ab7787d80402611bd23c2b9ab043"
+    },
+    {
+      "bytes": 253839,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:36Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "35fe91798cad5356f9b14c469664c17c5f5dc96df7e27ac4804f7033d15237ad"
+    },
+    {
+      "bytes": 264185,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:40Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f2957535269f8909700c448c47ce19189f162ea7d316e6c81d9911ef7f572f27"
+    },
+    {
+      "bytes": 270049,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:44Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5d1f9e1901f7482e17053a510fbaf1aabb4cbf537aaa25b29f48c30b8e6d2f74"
+    },
+    {
+      "bytes": 286931,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d1135e5fe425da609092e5b7f0963026e7ba5b133c9043878199a1c7da44c94c"
+    },
+    {
+      "bytes": 378373,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-3900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "bfd7a01b0e2afb7ef4a68dcb0cea0dc7f758dc3a86a655ae837bdd773925ef38"
+    },
+    {
+      "bytes": 562524,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:38Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "93545a52f9acb3ea4016645739997a7557489f50fe969dc5c2b86ba37c21447d"
+    },
+    {
+      "bytes": 399178,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:58:58Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "903624a3e6c87cc039747b79cb4e5e931fc55629efe2599c824d7a5d4480a641"
+    },
+    {
+      "bytes": 412428,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:03Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1313a8cab98fe41ed7a52da6f9712a1b8bb2b92e65cff940210834772ab72247"
+    },
+    {
+      "bytes": 436635,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:08Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f49b3338072d3db7d546e94ad41cfdae6133e347f2bdbb19c8698a4036609b7d"
+    },
+    {
+      "bytes": 523939,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:12Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "0d5bfb3763138132a6d942c249f3e1bec717b5a99ec44701e47bbb7f763a0400"
+    },
+    {
+      "bytes": 671366,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:16Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1da607050125c2851af1ecad41700eb6fafa7f3a4df809584a70f17398de0948"
+    },
+    {
+      "bytes": 667642,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "275415446bedbb9d990b239085ddd7eb262f5566a4aea0b1a6b3402de3796086"
+    },
+    {
+      "bytes": 572640,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:24Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "93a5c00e42c8d83278d1f6b6d36d4621526beb2d93e19c9e63b31811f9b816d6"
+    },
+    {
+      "bytes": 569432,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:28Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "96102ac4250e29ddc18fae4e39a9b78ce358abd1001209289fd2533bbda4e60a"
+    },
+    {
+      "bytes": 529198,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:32Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "61d399f2efe0bdd2db9f839cc434407d17f2820b36111b01f85aacfdd06c043f"
+    },
+    {
+      "bytes": 836401,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:36Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-4900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "feb12c0fe00441f321c1f0625e0ab5ae4d04037e437ea123d0f7e2c76d002006"
+    },
+    {
+      "bytes": 540291,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:42Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "4cc5b0a86b44b26fd0c2c44768e0ac03ad52fcbaf8f901ab97b8bd9e15493591"
+    },
+    {
+      "bytes": 844295,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:41Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "65036bbd2887506721a45fa47e02db511fffc04f3159a537cb02dc666eb222f7"
+    },
+    {
+      "bytes": 882013,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:45Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "76b46b0e41581f24fc52306513c623be602155003e59dee216b30243728b25c5"
+    },
+    {
+      "bytes": 780412,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "47b0fe33e852f5162f5469879240efb512c605dc82c9cea45726afd8970a0fad"
+    },
+    {
+      "bytes": 585855,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ebbfd1c1d4101e8a786e434702b657434feeabd6a22bc83b5c1dd5a6c257d454"
+    },
+    {
+      "bytes": 706394,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:59:57Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "9ba9ba75d0262c9f8d93517253bae53266d0d777629bf680a24d06bab7a6210c"
+    },
+    {
+      "bytes": 614897,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:01Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "42dc8d3c72b5f075548e64ebc45dde9d47752814f5b8b541b342ba0ce8f64ad7"
+    },
+    {
+      "bytes": 137195,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:04Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-5600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 32,
+      "semantic_sha256": null,
+      "sha256": "e46fa1948c681d526ebbb07f0dd5ac7b0b511d264d3d3928e7299ebb846c492a"
+    },
+    {
+      "bytes": 402472,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:46Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "56a9d38d6e178da073e14961e587c5ad8d803a2eaecf9b46829dbf1c41c5f5b8"
+    },
+    {
+      "bytes": 425970,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "63e07e22c9bdf9ed9624a08f5ee45ade82527b511d12cce44dd3f277694ad460"
+    },
+    {
+      "bytes": 437094,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "0c3b1b05b03e47354f24b457d9f39bd4f5980f31dd7016273e98b5e3b477c35a"
+    },
+    {
+      "bytes": 531309,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:56:56Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HADOOP/page-900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "813cf8e7e474bf111971ac9c5a060ee9a1ae9393ddbe0b36ab76dd4e10d3f5b0"
+    },
+    {
+      "bytes": 401797,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:07Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-0.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ac1e17e9ce88b77186c56c4b067428338d8948097554adae14ba8f182569c48d"
+    },
+    {
+      "bytes": 453108,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:10Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "75434fd4df5e792623a14e4c537f06cc14a949709e13e8087b38112cbb02b3d2"
+    },
+    {
+      "bytes": 490771,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:38Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "73a441080d193a916b7dd0cc281f6759ebf2c39b5ff51d9a5a44e397ab2e2a48"
+    },
+    {
+      "bytes": 497281,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:41Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "65ddf6d80c5c8f9f8a8e4a757ea349e841f8f240217d3531643cf6ffac51c504"
+    },
+    {
+      "bytes": 493690,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:44Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ad212ec479ca45c1bb58f01534aaa06cac6c6c44716c24f90187c26ff3903b5a"
+    },
+    {
+      "bytes": 394789,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:47Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7d4de0121a36e317694a24d797984cace90125a7293928022afa12661d39bba8"
+    },
+    {
+      "bytes": 434644,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:50Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d25439d60c703ce09610eaa0efaafaa6f9031f60e7d14757aa5d7024626cf74b"
+    },
+    {
+      "bytes": 523072,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:54Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "6a58ffcd514defd42dcc7059c4e9b95ae77def488fd0c2871cf75c092dfe5dbd"
+    },
+    {
+      "bytes": 440749,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:57Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1ffe90a28b4eed9774b9447d9bed16a1a44dbeac41e6fc4654d502d835014bed"
+    },
+    {
+      "bytes": 493885,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:00Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a65b2c54b448e608e0885b123c27b1936943fbbdbaac82a5b74472e345dbf692"
+    },
+    {
+      "bytes": 572090,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:04Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "e45b8a06b2efd03af8c47992a6c7fd1ee51058136516511d083759ac2fdadd14"
+    },
+    {
+      "bytes": 495176,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:07Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-1900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "61477083530aab0c83e0bc37419415b47be6cbf991223e1b7d80511efcb13c65"
+    },
+    {
+      "bytes": 461723,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "80fd503f515bc5ba40e50194fbb75c0144ca467ca72bab668eeefa6424c29181"
+    },
+    {
+      "bytes": 449211,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:10Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "c2e66d93b40bf78977370a7599448816ac00725b9ed9b877a1e0edc8738c136e"
+    },
+    {
+      "bytes": 486468,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:14Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "3bde925ec601849d90205e16e83e3dc4ce493037c5c5c9b26a0982ba42c5255d"
+    },
+    {
+      "bytes": 461550,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:17Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "c571da2db1043211e1f1885099a439811b01614132236c017e4526d268e70a05"
+    },
+    {
+      "bytes": 491350,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5df60551f833fa9ed42f91a4ba12284c57ee3116c471bb8174456bff88788473"
+    },
+    {
+      "bytes": 480031,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:23Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7f50b70441a948052e4159ffc95b10fcb8372417bb7b2935fa8ab7baf2941a45"
+    },
+    {
+      "bytes": 402602,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:26Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5de35efd52f8335f6a56f725dce4b857a2ec48fc395997d6ddb64dd4ad353169"
+    },
+    {
+      "bytes": 503066,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:30Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "77a2cd3d14180e0c859a19a1eb6c288a652d62f365b4e906f8abc497b70c4aa1"
+    },
+    {
+      "bytes": 498767,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:33Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "19932ffdb2f8af841e870889ddc68b367eb9624d9b2822a7c5d011c7e0cd81fd"
+    },
+    {
+      "bytes": 455277,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:36Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b1f9a054081a424ffb6e0bdedb4c1bb296dfbac9ed29025ea129f70855e833d9"
+    },
+    {
+      "bytes": 533909,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:39Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-2900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "500909989ee929479221d11dc35ffa98c6bffe7049e278f4559da5bd8013dd36"
+    },
+    {
+      "bytes": 421083,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:16Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a57d56e5df09fab3612f2091b276caac47d9c93e2bf1aa09a7c6ef86e09c34a9"
+    },
+    {
+      "bytes": 431209,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:42Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "3686c8dc86cd759e7c5f8be0ead2d5826d3d7bd417d34998c29b83edb1915b4d"
+    },
+    {
+      "bytes": 415076,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:45Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "cf8022d72a35c6062e2fa50e602b4d52f147edd501e3db2bfadebe39b871dc3d"
+    },
+    {
+      "bytes": 485302,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5a41a7c47aabce6eebd68b20909f13aeca1158eb3f8532550c6fdbfb52ddd4b2"
+    },
+    {
+      "bytes": 445944,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:52Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f403b1eb8ca9eb0c60ac52d9bdc096cd28ec457ea4477abc35c53eb47d954252"
+    },
+    {
+      "bytes": 393195,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:55Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2c851fc7c9f98b82a0747546bb0c801e396970426d21f762c85917cc3eb29935"
+    },
+    {
+      "bytes": 406530,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:01:58Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "15e972376489deb4dd8b836504fd5b50510e4727ae455175df71e2a24a4aa30b"
+    },
+    {
+      "bytes": 457680,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:02Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "94539b42dd2cbba3f7edc0d21222577f02c219e157e1539d92ada088dea03621"
+    },
+    {
+      "bytes": 470487,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:05Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "47a4aca030bdb732d52dd207e0df775fc2c707e10f782d0083b3ca30a22fe20d"
+    },
+    {
+      "bytes": 361966,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:08Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f7ce9435b594465c26a538481bb45d87aa406ad49a01af8eb13f5e8be1e8a045"
+    },
+    {
+      "bytes": 415577,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:12Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-3900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "38971ef773f2a3c4c69acd3690daadb5dc30db98b4d79f2dfad5bdada6ecfec7"
+    },
+    {
+      "bytes": 425288,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:19Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1442892897771bf203159f7a021e7f4189c0422bd5c0f646922301a80f0b21ab"
+    },
+    {
+      "bytes": 325446,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:15Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "9720833f4d2f4ed006463628e1ee14b9b5f892e06953aa71be2100d7916260b4"
+    },
+    {
+      "bytes": 376432,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b6b87c53cadf2eb538a055c256b4db5b60d8c9b2a0e2e700d4533daeafd9af63"
+    },
+    {
+      "bytes": 309095,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:24Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ab7fd2222f8e923f5d4ce4f4482093632f7b008e25b43a736dd026c1172f72ab"
+    },
+    {
+      "bytes": 323503,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:27Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "23319f6fe05229633b13925370b98e41d2cb31569a2107336198eead2c6446cd"
+    },
+    {
+      "bytes": 276455,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:31Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "154e2ee6518dacfcffa2eff36b82414cf72b7cbdebc836a8a44c3d2b629e583e"
+    },
+    {
+      "bytes": 334134,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:35Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "29a964797551bfaa38531dd80302df200705113e682bf72e8f5786f36bff209a"
+    },
+    {
+      "bytes": 236766,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:39Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "0c562934242084db01caa502cf80b8deeded0ec5c1b4452bc0e331d0af5bae97"
+    },
+    {
+      "bytes": 249424,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:43Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "34a12f0a5f9dd4310437ad47409610aa2bc83c12e5414a9b93453a8ddfe24bb5"
+    },
+    {
+      "bytes": 260443,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:48Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "0914b070670432993e4821c53f0b3e934a13005f7b7156b31591badcf89499d2"
+    },
+    {
+      "bytes": 239579,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-4900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "373d559fefd5df97b127ff049e4541215f22ebf52e71d7871794bb9677daaee1"
+    },
+    {
+      "bytes": 400445,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:23Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "751ca38c1c4c7c30eb929f18541506f86acd3d3a5e9794677b7bc4ae4e5965cb"
+    },
+    {
+      "bytes": 284229,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:02:57Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a5c0d41739f7630b4f32affa26f5f247e99293d4ddc19464b8ed6cfb5b8cf98c"
+    },
+    {
+      "bytes": 283633,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:01Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "9210fe1c3e7a296fe19123cbc4ea03c70416e8579719235e5b5d3fbf17ba3f60"
+    },
+    {
+      "bytes": 443665,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:05Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f57c0945194760f7d19225cefe77eb3b804b19595198a6e1a556ad874e82603e"
+    },
+    {
+      "bytes": 543850,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:08Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "b75eca2f4eed8f16e5011287f5aaf500f54902aeff445cb880e8d3cd6ef32e15"
+    },
+    {
+      "bytes": 638496,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2f538b9453af171c55dad4a938fded136fbdaa48280ef91dc25a9cf17b9b0b48"
+    },
+    {
+      "bytes": 467716,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:16Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "140688b4c624d4c72c08e26eef0387f2fb61b179d3844829b342c4d5aa5c77b8"
+    },
+    {
+      "bytes": 408941,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:20Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "8e5e555dce7563c4890b64688bb0528fbc1dd7d21ee294973347d693341dfd1b"
+    },
+    {
+      "bytes": 492583,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:24Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "995a946b89c529326c27a95ef81ff8d1da608313e4b3eb1a3f032c1479872e02"
+    },
+    {
+      "bytes": 585690,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:28Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "cb6226627bfdee5b704aad0c39d49a3438b2cf3fe724d466db866acca011cbf0"
+    },
+    {
+      "bytes": 403445,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:32Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-5900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "441e21312b1b1bf3f68d8089381bf01fee0e752048266dea056d35f3066e345a"
+    },
+    {
+      "bytes": 374586,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:26Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "92e4b2abe4a9f3fda401689989125419bd93991d9e779f278de371bc7583f952"
+    },
+    {
+      "bytes": 486237,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:36Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-6000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "0ca51def935a99d258e3e9490f00d8e7fa7dcd51ff7272c084c06651f9050130"
+    },
+    {
+      "bytes": 492992,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:39Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-6100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "8316067ee6c2511648a57c259bc5590312c80c6191fd14c72dedb58f97115fda"
+    },
+    {
+      "bytes": 395810,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:42Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-6200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d936b40e27d85ddb9f0dfbcd6138651548e7dbe2212dfdc7a55a4ef649dd7806"
+    },
+    {
+      "bytes": 227654,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:45Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-6300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 52,
+      "semantic_sha256": null,
+      "sha256": "f8e0250c325e862ae9c55c174fe483bb744a3bb583e9a52c3a3b2d657eba6f4a"
+    },
+    {
+      "bytes": 412165,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:29Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a2dc2e337ed0956e67107edcdabee06f3fb8356203d731924bfde419e1c4c4c0"
+    },
+    {
+      "bytes": 363143,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:31Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "3bf500c089e7cebb92d7a4302c969804755309c5d6cb97ea32c9d077f5e0f0ad"
+    },
+    {
+      "bytes": 409501,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:00:34Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/HDFS/page-900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "adce281148d35958bbd7630804d89b477299b3863aeb437cebcbd33ebe0f7334"
+    },
+    {
+      "bytes": 312902,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:47Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-0.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d70b900210a6d87921dc80e38c06a69cf506dd07e42b0c6bf9cba3d0f993d2aa"
+    },
+    {
+      "bytes": 298482,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:50Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "5024971fe8d2f55345d86f3ddef79f81b3ac1357ba3d7d3a8ce86942496f217c"
+    },
+    {
+      "bytes": 318615,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2895f8c46abc4854551f14a6f0889b1a9502069e04b3346ddffa0dc26fa55982"
+    },
+    {
+      "bytes": 321693,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:55Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "44c92ab7a8909397e9ed2073ccc1f98caccd3edabd04be3dcc15a356c3014614"
+    },
+    {
+      "bytes": 322401,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "86dcf5a444cbeb69c644494439196c40208098c34c7ddba16d973d100c782e39"
+    },
+    {
+      "bytes": 423851,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:08:02Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2638edd101e9b838a2c4e7340c0b67e6be0df45808e61d7fb885c4f6df89298e"
+    },
+    {
+      "bytes": 261131,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:08:05Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/MAPREDUCE/page-600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 74,
+      "semantic_sha256": null,
+      "sha256": "3b836544f4df9efe16f36f52e7be715f396b29c6b26bfa8bb930bdf67eac9efc"
+    },
+    {
+      "bytes": 415540,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:48Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-0.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "4bfbbd953cf1d4568e7cfa5f017902d156a7c53bdcfefd2560abd57e012dcde5"
+    },
+    {
+      "bytes": 409825,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:52Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "e8026b9e5489162b0002f4d78f4c5057725e0837af679d040a27c317a38b3e27"
+    },
+    {
+      "bytes": 457614,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:26Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a631822c79331c8c222a8f04be6710cbd2a137e5cc37e82067ee2d164ea4f05f"
+    },
+    {
+      "bytes": 575889,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:30Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "6e4b376bb9102085d09ffeac9d8934fdd628cbd621cb83dca9a9d3fc80f1c072"
+    },
+    {
+      "bytes": 402128,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:33Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f884de3dbb19d23b83a970c8bd513ad2e76444de43c8912e0c9249092a2e8419"
+    },
+    {
+      "bytes": 387362,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:36Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "116de942978e310337689d86f621454230c6b54f44a04041e627e939a75b6f74"
+    },
+    {
+      "bytes": 421608,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:40Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "c50041c5f8c4bddcbb7894536c2cab66305a71e3fdd4574209e0dd566f2ab146"
+    },
+    {
+      "bytes": 505446,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:43Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "6aaccfe09cb264819195ddb4f855e62410ade9cb4fd9b3d6d9203b6efabe30b0"
+    },
+    {
+      "bytes": 423813,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:46Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "db2e031022c6381f627ab974c2d1a3c0a02d782b75eee6ec9f449147ca825a44"
+    },
+    {
+      "bytes": 415574,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:50Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "96e627cd41e6c17e1795001512a435e2534c916f7a70e0c6a68a7895f759a24a"
+    },
+    {
+      "bytes": 420035,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:53Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ca81c41e203131397c390dd7191ba634448b46af7be36fb107b4c9a51b387219"
+    },
+    {
+      "bytes": 420844,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:56Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-1900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "88789f14ef1739095a1d69c82ac844d7773e4db62edf6b2e91c964e03bedd25c"
+    },
+    {
+      "bytes": 377110,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:55Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "aeb6df8e8efa5f35dbdc8204c3fd51ae92caa4b7c29bc413ca520dd735968d01"
+    },
+    {
+      "bytes": 382699,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "9cb0c8271b99f5581c540a99d438ce85d11a621312173dab309b71506da45abe"
+    },
+    {
+      "bytes": 480606,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:09Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2d4978212384da345d41b65dc0e54739008278e4f4de125ab012a119594e7e28"
+    },
+    {
+      "bytes": 395280,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:15Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "37cf156e4a72bbdedae45fc41ebbd0e7289b590a179c36cec57da38989fce2aa"
+    },
+    {
+      "bytes": 411764,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:21Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "822aac88d33fc1499dcbc2df01757f566576ba9c74bd939b2f59d8a200b386c1"
+    },
+    {
+      "bytes": 384387,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:32Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "aeea91750d2e9aa074bd28929e5c096abd55cedcd81579af8fc0c6c77c9e0c39"
+    },
+    {
+      "bytes": 349303,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:38Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f8edb06ef7415788f079f6e22b3f99dc104ff4640ad7593e6c1397fbcd64ac5d"
+    },
+    {
+      "bytes": 357425,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:41Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "182b70feb53f9ddf2e21488efae30db00b47930781a143e0c698033bfdddf8fd"
+    },
+    {
+      "bytes": 423694,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d97cbfe103770c27ffdde37a9bcb1ce112ad07f960e3b7ee98647358f36f3a1d"
+    },
+    {
+      "bytes": 437272,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:05:56Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ae999ccde2f3bba6e20dee6a60590ddd6f3c8d8c22f4865a40a5b008c0472825"
+    },
+    {
+      "bytes": 439461,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:00Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-2900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a9069a0d643b2aca356418baad43aadb194a4d2a341eb4b87265f6652682595d"
+    },
+    {
+      "bytes": 356726,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:03:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "f2f523c43c1e0cad340c4c85f80e738ec2af9ac4fe06e88773f00f8b7c17da5f"
+    },
+    {
+      "bytes": 417819,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:03Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "624340208b5c40dd365a33e815b17441a34b2b6fb4da4fa25a79b8190f8c3a9f"
+    },
+    {
+      "bytes": 375966,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:06Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d6d0cdadcd87fa5c16cd9b47de956817ac695a0bc954c877b33924b6464721c1"
+    },
+    {
+      "bytes": 347181,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:10Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1581b43f50e1561eb23b95e6fc81959a6c7521850bf94c08e93b6c680ed22cd7"
+    },
+    {
+      "bytes": 378657,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "521ca88b3e5338e125315085804f0cf1da0e44b86c5237145bc7b3d4f706b50f"
+    },
+    {
+      "bytes": 469063,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:17Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7944e96498562bad3b8f7ca43ea605f068e06daec1d26108830c7a0106a3afba"
+    },
+    {
+      "bytes": 347687,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:21Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1518e2556d441a684b534b6af8a3635eaabdad92ebed24758e2f190ae3193a5f"
+    },
+    {
+      "bytes": 380718,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:24Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "fba42780b51b5489f6b1cc7fd648b52dd97a8673fcb0f0071eb0925ee384e4cb"
+    },
+    {
+      "bytes": 442860,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:28Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "eded9702f3325b5161502b1c7e65e1214c7f39a402f9614567174a2a724ebc0c"
+    },
+    {
+      "bytes": 345905,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:31Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "fbdb3063ca8e42d5ee4af4e68e9fc69ffd2befcddb83e2081266cab53091b2fc"
+    },
+    {
+      "bytes": 333476,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:35Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-3900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "123554307c3cdde5ab484363877a275f0372c935d4a45c914e595c5b1a9df138"
+    },
+    {
+      "bytes": 479738,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:02Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "4a5bff8de3929a37975f084c7acbb1cf0d2f2cac91abb1e713ac4c663e15fd53"
+    },
+    {
+      "bytes": 336503,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:38Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "a3e2bd6973b60c3510a821e658271b2f7c4ac4d05b6236f0c1ff7fd910602cd6"
+    },
+    {
+      "bytes": 364227,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:41Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "28b3ece6856088baea1a5031250390629a06d7df9c8bc451b47be48c0862be38"
+    },
+    {
+      "bytes": 392407,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:44Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "94cd35434a088c46a14d854506046b0c9b4e9d33661b4d1fe941d492c5a7d794"
+    },
+    {
+      "bytes": 476138,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:49Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7673ac7d7b3bdef6ce9d9aee72a7f8323adbf0e07572dbacc0d84e2ecc54f3e4"
+    },
+    {
+      "bytes": 347823,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:52Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "bb1b989ac9ecfd55c584debabfe89e2cc1377d1d5cb1a8b533eb644b72f4ab5d"
+    },
+    {
+      "bytes": 324107,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:56Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "acacbb99c38faf79d9199245eb7a5cf7fd6af42ac448a06a2839cbfcf1c958ba"
+    },
+    {
+      "bytes": 307464,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:06:59Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "71e61d3c88e6eb212b32d6e32aad44e38dfda718b5199adbf690f188e334df9c"
+    },
+    {
+      "bytes": 268692,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:04Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "9774d02daef06aaeb9101df79c95097e8c22fe4a8849047610d4c59a35c1de40"
+    },
+    {
+      "bytes": 292054,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:09Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "00ba603b66c88010709e26d41769045636f7ca14e1e7f68a0fbded0ade8de546"
+    },
+    {
+      "bytes": 252915,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-4900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "4d514331a84337a95388b1770e2db57234800f0d7125e1002cca62d88601e5ed"
+    },
+    {
+      "bytes": 559899,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:05Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "d096511c4b116ef8e26c62405c6190b78ee879881418f8efa8dd2df6dfb175d8"
+    },
+    {
+      "bytes": 462698,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:18Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5000.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "96c2da3429f4f7cd4486f7e767cd1a6cb96f702e5ad880ccfc4f2fd8650dab88"
+    },
+    {
+      "bytes": 585524,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:22Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5100.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "bb3e49fdd4d1d0408e5d0dcbb3f692778db699e17ae79893b14132c86e377bb3"
+    },
+    {
+      "bytes": 623544,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:26Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5200.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "bd86c35e714e889e90219f7703048a6e3f817afe99bb40b6c00e47268a223d47"
+    },
+    {
+      "bytes": 488092,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:31Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5300.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "1ffd7f8d9b949a5b8a6f268fd6b15596d9ba01a9e1999d54cc15912578b02470"
+    },
+    {
+      "bytes": 400766,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:34Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5400.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "c1780c5d771b3a45b50a33a71b1784415afda220475996486f7fa509791bcee3"
+    },
+    {
+      "bytes": 492157,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:38Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5500.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "7ecc2e374d163bcf6242f9bc5b83f06134a61d9c97fbc259bb92beae6ee06bce"
+    },
+    {
+      "bytes": 467660,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:42Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "6b627905b842bfb5b81b6b9542d72e8593d9eabf1138368703dc8029ff8d4fea"
+    },
+    {
+      "bytes": 240436,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:07:44Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-5700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 69,
+      "semantic_sha256": null,
+      "sha256": "e9dfed1073765476a6f17a5559dadc8a2d959142a02c185ed60253009c996726"
+    },
+    {
+      "bytes": 395518,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:09Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-600.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "ca1e62d0d93e090da3924ba77e52691e75d449dd3381e55d3436809dc65f0d35"
+    },
+    {
+      "bytes": 367291,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:13Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-700.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "aa9a8b29127744db3abcd2b6a47d22ae8a06c15c202d788c70804b20ef6e1d49"
+    },
+    {
+      "bytes": 465488,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:18Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-800.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "19b92d4d968839e79aeb3b04ba678b4c48e1a142eee522f10245e207e3cb8301"
+    },
+    {
+      "bytes": 397207,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T08:04:22Z",
+      "inputs": [],
+      "kind": "raw_jira_page",
+      "path": "data/raw/jira/YARN/page-900.jsonl.gz",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 100,
+      "semantic_sha256": null,
+      "sha256": "2ae8fcccd0bf6e6fbd39b8782fb908f2ee63d5922aed72282cb9eba1e051e37c"
+    },
+    {
+      "bytes": 79431,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-02T07:53:35Z",
+      "inputs": [],
+      "kind": "raw_jira_fields",
+      "path": "data/raw/jira/_fields.json",
+      "produced_by": {
+        "command": "sthm fetch jira",
+        "git_commit": "fae25df",
+        "git_dirty": false,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 215,
+      "semantic_sha256": null,
+      "sha256": "04e1e90abe6d4956a9a43258cc979ad555f6cce0bbeb1ad97bed9533d394c09e"
+    }
+  ],
+  "schema_version": 1
 }
