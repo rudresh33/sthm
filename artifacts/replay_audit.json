@@ -1,0 +1,356 @@
+{
+  "admitted_cohort_total": 11502,
+  "c06_budget": 0.02,
+  "c06_by_pre_t0_decile": {
+    "d0": {
+      "c06": 1,
+      "max_events": 0,
+      "min_events": 0,
+      "rate": 0.000868,
+      "total": 1152
+    },
+    "d1": {
+      "c06": 0,
+      "max_events": 0,
+      "min_events": 0,
+      "rate": 0.0,
+      "total": 1153
+    },
+    "d2": {
+      "c06": 2,
+      "max_events": 1,
+      "min_events": 0,
+      "rate": 0.001735,
+      "total": 1153
+    },
+    "d3": {
+      "c06": 3,
+      "max_events": 2,
+      "min_events": 1,
+      "rate": 0.002602,
+      "total": 1153
+    },
+    "d4": {
+      "c06": 1,
+      "max_events": 3,
+      "min_events": 2,
+      "rate": 0.000867,
+      "total": 1153
+    },
+    "d5": {
+      "c06": 2,
+      "max_events": 4,
+      "min_events": 3,
+      "rate": 0.001736,
+      "total": 1152
+    },
+    "d6": {
+      "c06": 2,
+      "max_events": 5,
+      "min_events": 4,
+      "rate": 0.001735,
+      "total": 1153
+    },
+    "d7": {
+      "c06": 1,
+      "max_events": 8,
+      "min_events": 5,
+      "rate": 0.000867,
+      "total": 1153
+    },
+    "d8": {
+      "c06": 8,
+      "max_events": 12,
+      "min_events": 8,
+      "rate": 0.006938,
+      "total": 1153
+    },
+    "d9": {
+      "c06": 6,
+      "max_events": 289,
+      "min_events": 12,
+      "rate": 0.005204,
+      "total": 1153
+    }
+  },
+  "c06_by_project": {
+    "HADOOP": {
+      "c06": 15,
+      "rate": 0.004304,
+      "total": 3485
+    },
+    "HDFS": {
+      "c06": 10,
+      "rate": 0.002642,
+      "total": 3785
+    },
+    "MAPREDUCE": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 454
+    },
+    "YARN": {
+      "c06": 1,
+      "rate": 0.000263,
+      "total": 3804
+    }
+  },
+  "c06_by_project_and_year": {
+    "HADOOP/2017": {
+      "c06": 5,
+      "rate": 0.007003,
+      "total": 714
+    },
+    "HADOOP/2018": {
+      "c06": 1,
+      "rate": 0.002016,
+      "total": 496
+    },
+    "HADOOP/2019": {
+      "c06": 2,
+      "rate": 0.00431,
+      "total": 464
+    },
+    "HADOOP/2020": {
+      "c06": 3,
+      "rate": 0.007833,
+      "total": 383
+    },
+    "HADOOP/2021": {
+      "c06": 1,
+      "rate": 0.003058,
+      "total": 327
+    },
+    "HADOOP/2022": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 339
+    },
+    "HADOOP/2023": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 274
+    },
+    "HADOOP/2024": {
+      "c06": 1,
+      "rate": 0.004386,
+      "total": 228
+    },
+    "HADOOP/2025": {
+      "c06": 2,
+      "rate": 0.007692,
+      "total": 260
+    },
+    "HDFS/2017": {
+      "c06": 6,
+      "rate": 0.006652,
+      "total": 902
+    },
+    "HDFS/2018": {
+      "c06": 1,
+      "rate": 0.001447,
+      "total": 691
+    },
+    "HDFS/2019": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 561
+    },
+    "HDFS/2020": {
+      "c06": 2,
+      "rate": 0.00545,
+      "total": 367
+    },
+    "HDFS/2021": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 333
+    },
+    "HDFS/2022": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 289
+    },
+    "HDFS/2023": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 253
+    },
+    "HDFS/2024": {
+      "c06": 1,
+      "rate": 0.003623,
+      "total": 276
+    },
+    "HDFS/2025": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 113
+    },
+    "MAPREDUCE/2017": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 119
+    },
+    "MAPREDUCE/2018": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 89
+    },
+    "MAPREDUCE/2019": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 62
+    },
+    "MAPREDUCE/2020": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 34
+    },
+    "MAPREDUCE/2021": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 38
+    },
+    "MAPREDUCE/2022": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 45
+    },
+    "MAPREDUCE/2023": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 22
+    },
+    "MAPREDUCE/2024": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 25
+    },
+    "MAPREDUCE/2025": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 20
+    },
+    "YARN/2017": {
+      "c06": 1,
+      "rate": 0.000954,
+      "total": 1048
+    },
+    "YARN/2018": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 890
+    },
+    "YARN/2019": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 618
+    },
+    "YARN/2020": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 336
+    },
+    "YARN/2021": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 317
+    },
+    "YARN/2022": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 235
+    },
+    "YARN/2023": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 162
+    },
+    "YARN/2024": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 86
+    },
+    "YARN/2025": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 112
+    }
+  },
+  "c06_by_sub_reason": {
+    "remove_inverse_present": 2,
+    "scalar_chain:priority": 1,
+    "scalar_chain:resolution": 1,
+    "silent_drop_pre_t0": 22
+  },
+  "c06_by_year": {
+    "2017": {
+      "c06": 12,
+      "rate": 0.004312,
+      "total": 2783
+    },
+    "2018": {
+      "c06": 2,
+      "rate": 0.000923,
+      "total": 2166
+    },
+    "2019": {
+      "c06": 2,
+      "rate": 0.001173,
+      "total": 1705
+    },
+    "2020": {
+      "c06": 5,
+      "rate": 0.004464,
+      "total": 1120
+    },
+    "2021": {
+      "c06": 1,
+      "rate": 0.000985,
+      "total": 1015
+    },
+    "2022": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 908
+    },
+    "2023": {
+      "c06": 0,
+      "rate": 0.0,
+      "total": 711
+    },
+    "2024": {
+      "c06": 2,
+      "rate": 0.003252,
+      "total": 615
+    },
+    "2025": {
+      "c06": 2,
+      "rate": 0.00396,
+      "total": 505
+    }
+  },
+  "c06_count": 26,
+  "c06_rate": 0.002255,
+  "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+  "era_row_counts": {
+    "embargo": 392,
+    "test": 1138,
+    "train": 8927,
+    "val": 1045
+  },
+  "g1_pass": true,
+  "git_commit": "bc5699d",
+  "replayed_issues": 11528,
+  "roundtrip_pass_rate": 0.997745,
+  "schema_version": 1,
+  "soft_drift_counts": {
+    "bot_reopened_match": 9,
+    "labels_drift": 292,
+    "text_drift:description": 1
+  },
+  "sthm_version": "0.1.0",
+  "total_raw_issues": 18427,
+  "train_only_stalled_count": 5238,
+  "train_only_stalled_prevalence": 0.586759
+}
