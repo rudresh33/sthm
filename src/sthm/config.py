@@ -1,0 +1,277 @@
+"""Study configuration loader, validator, thread limiter, and SHA-256 hasher."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+SUPPORTED_SCHEMA_VERSION = 1
+MAX_N_JOBS = 2
+VALID_STATUSES = frozenset({"draft", "frozen"})
+FORBIDDEN_JIRA_FIELDS = frozenset({"watches", "votes", "updated", "resolutiondate", "subtasks"})
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_THREAD_ENV_VARS = (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+)
+
+
+@dataclass(frozen=True)
+class JiraSourceConfig:
+    """Validated configuration for the Apache JIRA REST API source."""
+
+    base_url: str
+    projects: tuple[str, ...]
+    created_from: str
+    created_to: str
+    request_interval_s: float = 1.0
+    user_agent: str = ""
+    max_results: int = 100
+    timeout_s: float = 30.0
+    window_pad_days: int = 2
+
+
+@dataclass(frozen=True)
+class StudyConfig:
+    """Validated study configuration and its deterministic SHA-256 digest."""
+
+    schema_version: int
+    status: str
+    study_id: str
+    snapshot_utc: str
+    seed: int
+    n_jobs: int
+    jira: JiraSourceConfig
+    raw: dict[str, Any]
+    config_sha256: str
+    source_path: Path | None = None
+
+
+def configure_thread_limits(n_jobs: int = 2) -> None:
+    """Validate and enforce thread environment limits (1 <= n_jobs <= 2)."""
+    if not isinstance(n_jobs, int) or isinstance(n_jobs, bool):
+        raise ValueError(f"n_jobs must be an int, got {type(n_jobs).__name__}")
+    if not (1 <= n_jobs <= MAX_N_JOBS):
+        raise ValueError(f"n_jobs must satisfy 1 <= n_jobs <= {MAX_N_JOBS}, got {n_jobs}")
+    value = str(n_jobs)
+    for var in _THREAD_ENV_VARS:
+        os.environ[var] = value
+
+
+def _normalize_for_hash(value: Any) -> Any:
+    """Recursively normalize YAML-loaded objects into deterministic JSON-safe values."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Mapping):
+        return {str(k): _normalize_for_hash(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalize_for_hash(item) for item in value]
+    return value
+
+
+def compute_config_sha256(raw_config: Mapping[str, Any]) -> str:
+    """Compute deterministic lowercase hex SHA-256 over canonicalized config JSON."""
+    normalized = _normalize_for_hash(raw_config)
+    canonical = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _require_non_empty_str(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be a non-empty string")
+    return value.strip()
+
+
+def _require_int(value: Any, field_name: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ValueError(f"{field_name} must be an integer")
+    return value
+
+
+def _require_number(value: Any, field_name: str) -> float:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise ValueError(f"{field_name} must be a number")
+    return float(value)
+
+
+def _parse_iso_date(value: Any, field_name: str) -> str:
+    if isinstance(value, datetime):
+        raise ValueError(f"{field_name} must be a YYYY-MM-DD date, got datetime")
+    if isinstance(value, date):
+        return value.isoformat()
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be a YYYY-MM-DD date string")
+    text = value.strip()
+    if not _ISO_DATE_RE.match(text):
+        raise ValueError(f"{field_name} must match YYYY-MM-DD, got {value!r}")
+    date.fromisoformat(text)
+    return text
+
+
+def _parse_snapshot_utc(value: Any) -> str:
+    if isinstance(value, datetime):
+        dt = value
+        raw_str = value.isoformat()
+    elif isinstance(value, str) and value.strip():
+        raw_str = value.strip()
+        iso_text = raw_str[:-1] + "+00:00" if raw_str.endswith("Z") else raw_str
+        try:
+            dt = datetime.fromisoformat(iso_text)
+        except ValueError as exc:
+            raise ValueError(f"snapshot_utc is not valid ISO-8601: {value!r}") from exc
+    else:
+        raise ValueError("snapshot_utc must be a timezone-aware ISO-8601 timestamp")
+    if dt.tzinfo is None:
+        raise ValueError("snapshot_utc must include timezone offset or trailing 'Z'")
+    return raw_str
+
+
+def _validate_features_block(features: Any) -> None:
+    if not isinstance(features, Mapping):
+        raise ValueError("features must be a mapping")
+    if features.get("default") != "deny":
+        raise ValueError("features.default must be 'deny'")
+    for list_key in ("model_A_communication", "model_B_structural"):
+        items = features.get(list_key)
+        if items is None:
+            continue
+        if not isinstance(items, list):
+            raise ValueError(f"features.{list_key} must be a list")
+        for field in items:
+            if not isinstance(field, str) or not field.strip():
+                raise ValueError(f"features.{list_key} entries must be non-empty strings")
+            name = field.strip()
+            if name in FORBIDDEN_JIRA_FIELDS or name.startswith("customfield_"):
+                raise ValueError(f"features.{list_key} contains forbidden field {name!r}")
+
+
+def _validate_jira_block(jira_raw: Any, top_level_ua: Any) -> JiraSourceConfig:
+    if not isinstance(jira_raw, Mapping):
+        raise ValueError("sources.jira must be a mapping")
+
+    base_url_raw = _require_non_empty_str(jira_raw.get("base_url"), "sources.jira.base_url")
+    if not (base_url_raw.startswith("http://") or base_url_raw.startswith("https://")):
+        raise ValueError("sources.jira.base_url must start with http:// or https://")
+    base_url = base_url_raw.rstrip("/")
+
+    projects_raw = jira_raw.get("projects")
+    if not isinstance(projects_raw, list) or not projects_raw:
+        raise ValueError("sources.jira.projects must be a non-empty list")
+    seen_projects: set[str] = set()
+    projects: list[str] = []
+    for item in projects_raw:
+        proj = _require_non_empty_str(item, "sources.jira.projects[]")
+        if proj in seen_projects:
+            raise ValueError(f"sources.jira.projects contains duplicate project {proj!r}")
+        seen_projects.add(proj)
+        projects.append(proj)
+
+    created_from = _parse_iso_date(jira_raw.get("created_from"), "sources.jira.created_from")
+    created_to = _parse_iso_date(jira_raw.get("created_to"), "sources.jira.created_to")
+    if date.fromisoformat(created_from) > date.fromisoformat(created_to):
+        raise ValueError("sources.jira.created_from must be <= sources.jira.created_to")
+
+    interval = _require_number(
+        jira_raw.get("request_interval_s", 1.0),
+        "sources.jira.request_interval_s",
+    )
+    if interval < 0.0:
+        raise ValueError("sources.jira.request_interval_s must be >= 0.0")
+
+    ua_raw = jira_raw.get("user_agent", top_level_ua)
+    user_agent = _require_non_empty_str(ua_raw, "sources.jira.user_agent")
+
+    max_results = _require_int(jira_raw.get("max_results", 100), "sources.jira.max_results")
+    if not (1 <= max_results <= 1000):
+        raise ValueError("sources.jira.max_results must be between 1 and 1000")
+
+    timeout_s = _require_number(jira_raw.get("timeout_s", 30.0), "sources.jira.timeout_s")
+    if timeout_s <= 0.0:
+        raise ValueError("sources.jira.timeout_s must be > 0.0")
+
+    window_pad_days = _require_int(
+        jira_raw.get("window_pad_days", 2),
+        "sources.jira.window_pad_days",
+    )
+    if window_pad_days < 0:
+        raise ValueError("sources.jira.window_pad_days must be >= 0")
+
+    return JiraSourceConfig(
+        base_url=base_url,
+        projects=tuple(projects),
+        created_from=created_from,
+        created_to=created_to,
+        request_interval_s=interval,
+        user_agent=user_agent,
+        max_results=max_results,
+        timeout_s=timeout_s,
+        window_pad_days=window_pad_days,
+    )
+
+
+def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfig:
+    """Validate raw parsed YAML dictionary and return an immutable StudyConfig."""
+    if not isinstance(data, dict):
+        raise ValueError("Study config root must be a YAML mapping")
+
+    schema_version = _require_int(data.get("schema_version"), "schema_version")
+    if schema_version != SUPPORTED_SCHEMA_VERSION:
+        raise ValueError(
+            f"Unsupported schema_version {schema_version}; expected {SUPPORTED_SCHEMA_VERSION}"
+        )
+
+    status = _require_non_empty_str(data.get("status"), "status")
+    if status not in VALID_STATUSES:
+        raise ValueError(f"status must be one of {sorted(VALID_STATUSES)}, got {status!r}")
+
+    study_id = _require_non_empty_str(data.get("study_id"), "study_id")
+    snapshot_utc = _parse_snapshot_utc(data.get("snapshot_utc"))
+    seed = _require_int(data.get("seed"), "seed")
+
+    n_jobs = _require_int(data.get("n_jobs", MAX_N_JOBS), "n_jobs")
+    if not (1 <= n_jobs <= MAX_N_JOBS):
+        raise ValueError(f"n_jobs must satisfy 1 <= n_jobs <= {MAX_N_JOBS}, got {n_jobs}")
+
+    sources = data.get("sources")
+    if not isinstance(sources, Mapping):
+        raise ValueError("sources must be a mapping")
+    jira_cfg = _validate_jira_block(sources.get("jira"), data.get("user_agent"))
+
+    if "features" in data:
+        _validate_features_block(data["features"])
+
+    config_sha256 = compute_config_sha256(data)
+    return StudyConfig(
+        schema_version=schema_version,
+        status=status,
+        study_id=study_id,
+        snapshot_utc=snapshot_utc,
+        seed=seed,
+        n_jobs=n_jobs,
+        jira=jira_cfg,
+        raw=dict(data),
+        config_sha256=config_sha256,
+        source_path=source_path,
+    )
+
+
+def load_config(path: Path | str) -> StudyConfig:
+    """Load a study YAML file, validate schema, enforce thread limits, and return StudyConfig."""
+    config_path = Path(path)
+    text = config_path.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(text)
+    cfg = validate_config(parsed, source_path=config_path)
+    configure_thread_limits(cfg.n_jobs)
+    return cfg
