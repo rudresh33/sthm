@@ -387,15 +387,14 @@ def test_numeric_id_dedup_across_moved_issue_keys_and_numeric_page_sort(tmp_path
 
 def test_resumable_cursor_after_connection_drop_and_max_pages(tmp_path: Path) -> None:
     issues = [_make_issue(str(7000 + i), f"HADOOP-{i}") for i in range(1, 5)]
-    drop_once = {"raised": False}
+    offline = {"down": True}
 
     def handler(url: str, params: dict[str, Any], _headers: dict[str, str]) -> FakeResponse:
         if url.endswith("/rest/api/2/field"):
             return FakeResponse(200, [{"id": "status"}])
         if url.endswith("/rest/api/2/search"):
             start_at = int(params["startAt"])
-            if start_at == 2 and not drop_once["raised"]:
-                drop_once["raised"] = True
+            if start_at == 2 and offline["down"]:
                 raise requests.ConnectionError("Simulated Wi-Fi drop")
             return FakeResponse(
                 200,
@@ -423,7 +422,8 @@ def test_resumable_cursor_after_connection_drop_and_max_pages(tmp_path: Path) ->
     assert (raw_dir / "_fields.json").is_file()
     assert (raw_dir / "HADOOP" / "page-0.jsonl.gz").is_file()
 
-    # Resume with max_pages=1 -> fetches only page-2, skips _fields.json and page-0
+    # Restore connectivity and resume with max_pages=1 -> fetches only page-2
+    offline["down"] = False
     session2 = FakeSession(handler)
     adapter2 = JiraAdapter(
         _cfg(max_results=2),
@@ -436,6 +436,92 @@ def test_resumable_cursor_after_connection_drop_and_max_pages(tmp_path: Path) ->
     assert meta2.record_count == 4
     assert [u.rsplit("/", 1)[-1] for u, _, _ in session2.requests] == ["search"]
     assert session2.requests[0][1]["startAt"] == 2
+
+
+def test_transport_errors_retry_with_backoff_and_exhaustion(tmp_path: Path) -> None:
+    sleeps: list[float] = []
+    attempts = {"search": 0}
+
+    def transient_handler(
+        url: str,
+        _params: dict[str, Any],
+        _headers: dict[str, str],
+    ) -> FakeResponse:
+        if url.endswith("/rest/api/2/field"):
+            return FakeResponse(200, [])
+        if url.endswith("/rest/api/2/search"):
+            attempts["search"] += 1
+            if attempts["search"] == 1:
+                raise requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+            if attempts["search"] == 2:
+                raise requests.exceptions.Timeout("Read timed out")
+            return FakeResponse(
+                200,
+                {
+                    "startAt": 0,
+                    "maxResults": 100,
+                    "total": 1,
+                    "issues": [_make_issue("8101", "HADOOP-1")],
+                },
+            )
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    adapter = JiraAdapter(
+        _cfg(request_interval_s=0.0),
+        snapshot_utc="2026-12-03T00:00:00Z",
+        session=FakeSession(transient_handler),  # type: ignore[arg-type]
+        sleep_fn=sleeps.append,
+    )
+    meta = adapter.fetch(tmp_path / "raw_ok")
+    assert meta.record_count == 1
+    assert attempts["search"] == 3
+    assert sleeps == [1.0, 2.0]
+
+    exhaust_sleeps: list[float] = []
+    exhaust_calls = {"n": 0}
+
+    def always_timeout(
+        url: str,
+        _params: dict[str, Any],
+        _headers: dict[str, str],
+    ) -> FakeResponse:
+        if url.endswith("/rest/api/2/field"):
+            return FakeResponse(200, [])
+        exhaust_calls["n"] += 1
+        raise requests.exceptions.Timeout("Persistent timeout")
+
+    exhaust_adapter = JiraAdapter(
+        _cfg(request_interval_s=0.0),
+        snapshot_utc="2026-12-03T00:00:00Z",
+        session=FakeSession(always_timeout),  # type: ignore[arg-type]
+        sleep_fn=exhaust_sleeps.append,
+    )
+    with pytest.raises(requests.exceptions.Timeout):
+        exhaust_adapter.fetch(tmp_path / "raw_fail")
+    assert exhaust_calls["n"] == 6
+    assert exhaust_sleeps == [1.0, 2.0, 4.0, 8.0, 16.0]
+
+    cap_sleeps: list[float] = []
+
+    def always_chunked(
+        url: str,
+        _params: dict[str, Any],
+        _headers: dict[str, str],
+    ) -> FakeResponse:
+        if url.endswith("/rest/api/2/field"):
+            return FakeResponse(200, [])
+        raise requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+
+    cap_adapter = JiraAdapter(
+        _cfg(request_interval_s=0.0),
+        snapshot_utc="2026-12-03T00:00:00Z",
+        session=FakeSession(always_chunked),  # type: ignore[arg-type]
+        sleep_fn=cap_sleeps.append,
+        max_retries=7,
+    )
+    with pytest.raises(requests.exceptions.ChunkedEncodingError):
+        cap_adapter.fetch(tmp_path / "raw_cap")
+    assert cap_sleeps == [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0]
 
 
 def test_rate_limit_429_retry_after_503_backoff_and_politeness_pacing(tmp_path: Path) -> None:

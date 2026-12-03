@@ -387,3 +387,92 @@ def test_real_config_loads_mail_block_and_cli_rejects_excluded_list(
     )
     assert rc == 2
     assert "never_fetch_patterns" in capsys.readouterr().err
+
+
+def test_chunked_encoding_error_retries_and_succeeds(tmp_path: Path) -> None:
+    sleeps: list[float] = []
+    attempts = {"get": 0}
+    valid_mbox = _sample_mbox_msg(
+        "<chunk1@example.org>",
+        "Chunked retry test",
+        "Mon, 08 Jan 2024 10:00:00 +0000",
+    )
+
+    def on_get(url: str, params: dict[str, Any], headers: dict[str, str]) -> FakeResponse:
+        del url, params, headers
+        attempts["get"] += 1
+        if attempts["get"] <= 2:
+            raise requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+        return FakeResponse(200, content=valid_mbox)
+
+    session = FakePonyMailSession(
+        lambda _u, _b, _h: FakeResponse(200, {"active_months": {"2024-01": 1}}),
+        on_get,
+    )
+    adapter = PonyMailAdapter(
+        _mail_cfg(date_from="2024-01-01", date_to="2024-01-31", interval=0.0),
+        snapshot_utc="2026-12-03T00:00:00Z",
+        session=session,  # type: ignore[arg-type]
+        sleep_fn=sleeps.append,
+    )
+    meta = adapter.fetch(tmp_path / "mail", resume=False)
+    assert meta.record_count == 1
+    assert len(session.get_calls) == 3
+    assert sleeps == [1.0, 2.0]
+
+
+def test_transport_errors_retry_exhaustion_and_backoff_cap(tmp_path: Path) -> None:
+    for exc_cls in (
+        requests.exceptions.ChunkedEncodingError,
+        requests.exceptions.ConnectionError,
+        requests.exceptions.Timeout,
+    ):
+        sleeps: list[float] = []
+
+        def always_fail(
+            _url: str,
+            _params: dict[str, Any],
+            _headers: dict[str, str],
+            cls: type[Exception] = exc_cls,
+        ) -> FakeResponse:
+            raise cls("Simulated transient transport failure")
+
+        session = FakePonyMailSession(
+            lambda _u, _b, _h: FakeResponse(200, {"active_months": {"2024-01": 1}}),
+            always_fail,
+        )
+        adapter = PonyMailAdapter(
+            _mail_cfg(date_from="2024-01-01", date_to="2024-01-31", interval=0.0),
+            snapshot_utc="2026-12-03T00:00:00Z",
+            session=session,  # type: ignore[arg-type]
+            sleep_fn=sleeps.append,
+        )
+        with pytest.raises(exc_cls):
+            adapter.fetch(tmp_path / f"mail_{exc_cls.__name__}", resume=False)
+        assert len(session.get_calls) == 6
+        assert sleeps == [1.0, 2.0, 4.0, 8.0, 16.0]
+
+    cap_sleeps: list[float] = []
+
+    def always_chunked(
+        _url: str,
+        _params: dict[str, Any],
+        _headers: dict[str, str],
+    ) -> FakeResponse:
+        raise requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+
+    cap_session = FakePonyMailSession(
+        lambda _u, _b, _h: FakeResponse(200, {"active_months": {"2024-01": 1}}),
+        always_chunked,
+    )
+    cap_adapter = PonyMailAdapter(
+        _mail_cfg(date_from="2024-01-01", date_to="2024-01-31", interval=0.0),
+        snapshot_utc="2026-12-03T00:00:00Z",
+        session=cap_session,  # type: ignore[arg-type]
+        sleep_fn=cap_sleeps.append,
+        max_retries=7,
+    )
+    with pytest.raises(requests.exceptions.ChunkedEncodingError):
+        cap_adapter.fetch(tmp_path / "mail_cap", resume=False)
+    assert len(cap_session.get_calls) == 8
+    assert cap_sleeps == [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0]

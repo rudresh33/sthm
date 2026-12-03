@@ -28,6 +28,11 @@ from sthm.text.mbox_stream import iter_mbox_bytes, iter_mbox_messages
 from sthm.text.mime_clean import normalize_message_id
 
 RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+RETRYABLE_TRANSPORT_ERRORS: tuple[type[requests.RequestException], ...] = (
+    requests.exceptions.ChunkedEncodingError,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
+)
 CURSOR_FILENAME = "_cursor.json"
 MBOX_FILE_RE = re.compile(r"^(\d{4}-\d{2})\.mbox$")
 _YM_RE = re.compile(r"^\d{4}-\d{2}$")
@@ -298,20 +303,28 @@ class PonyMailAdapter:
         headers = {"User-Agent": self._config.user_agent}
         for attempt in range(self._max_retries + 1):
             self._pace()
-            if method == "POST":
-                resp = self._session.post(
-                    url,
-                    json=json_body,
-                    headers=headers,
-                    timeout=self._config.timeout_s,
-                )
-            else:
-                resp = self._session.get(
-                    url,
-                    params=params,
-                    headers=headers,
-                    timeout=self._config.timeout_s,
-                )
+            try:
+                if method == "POST":
+                    resp = self._session.post(
+                        url,
+                        json=json_body,
+                        headers=headers,
+                        timeout=self._config.timeout_s,
+                    )
+                else:
+                    resp = self._session.get(
+                        url,
+                        params=params,
+                        headers=headers,
+                        timeout=self._config.timeout_s,
+                    )
+            except RETRYABLE_TRANSPORT_ERRORS:
+                self._last_request_ts = self._monotonic_fn()
+                if attempt < self._max_retries:
+                    delay = min(60.0, 2.0**attempt)
+                    self._sleep_fn(delay)
+                    continue
+                raise
             self._last_request_ts = self._monotonic_fn()
             if resp.status_code in RETRYABLE_STATUS_CODES:
                 if attempt < self._max_retries:

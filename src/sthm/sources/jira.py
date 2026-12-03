@@ -44,6 +44,11 @@ JIRA_FORBIDDEN_FIELDS: frozenset[str] = frozenset(
     {"watches", "votes", "updated", "resolutiondate", "subtasks"}
 )
 RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+RETRYABLE_TRANSPORT_ERRORS: tuple[type[requests.RequestException], ...] = (
+    requests.exceptions.ChunkedEncodingError,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
+)
 FIELDS_FILENAME = "_fields.json"
 CURSOR_FILENAME = "_cursor.json"
 PAGE_FILE_RE = re.compile(r"^page-(\d+)\.jsonl\.gz$")
@@ -267,12 +272,20 @@ class JiraAdapter:
         }
         for attempt in range(self._max_retries + 1):
             self._pace()
-            resp = self._session.get(
-                url,
-                params=params,
-                headers=headers,
-                timeout=self._config.timeout_s,
-            )
+            try:
+                resp = self._session.get(
+                    url,
+                    params=params,
+                    headers=headers,
+                    timeout=self._config.timeout_s,
+                )
+            except RETRYABLE_TRANSPORT_ERRORS:
+                self._last_request_ts = self._monotonic_fn()
+                if attempt < self._max_retries:
+                    delay = min(60.0, 2.0**attempt)
+                    self._sleep_fn(delay)
+                    continue
+                raise
             self._last_request_ts = self._monotonic_fn()
             if resp.status_code in RETRYABLE_STATUS_CODES:
                 if attempt < self._max_retries:
