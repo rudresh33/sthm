@@ -1,25 +1,42 @@
 {
   "by_entity_type": {
-    "issue": 6925
+    "issue": 6925,
+    "link": 7553,
+    "message": 140787
   },
   "by_rule_id": {
     "C01_resolved_before_t0": 6883,
     "C02_outside_window": 16,
-    "C06_replay_inconsistent": 26
+    "C06_replay_inconsistent": 26,
+    "L01_key_only_in_quote": 7553,
+    "M03_duplicate_message_id": 10326,
+    "M04_bot_sender": 130461
   },
   "by_stage": {
-    "cohort": 6925
+    "bot_filter": 130461,
+    "cohort": 6925,
+    "dedup": 10326,
+    "link": 7553
   },
   "by_stage_and_rule": {
+    "bot_filter": {
+      "M04_bot_sender": 130461
+    },
     "cohort": {
       "C01_resolved_before_t0": 6883,
       "C02_outside_window": 16,
       "C06_replay_inconsistent": 26
+    },
+    "dedup": {
+      "M03_duplicate_message_id": 10326
+    },
+    "link": {
+      "L01_key_only_in_quote": 7553
     }
   },
   "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
-  "git_commit": "bc5699d",
+  "git_commit": "e4d3b69",
   "schema_version": 1,
   "sthm_version": "0.1.0",
-  "total_exclusions": 6925
+  "total_exclusions": 155265
 }
