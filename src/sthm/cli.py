@@ -270,6 +270,157 @@ def _cmd_build_cohort(args: argparse.Namespace) -> int:
     return 0
 
 
+def _resolve_path(raw_path: str, root: Path) -> Path:
+    candidate = Path(raw_path)
+    return candidate if candidate.is_absolute() else root / candidate
+
+
+def _cmd_score_vader(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.scoring.vader import score_texts_vader
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+    if args.max_chars < 1:
+        print("Error: --max-chars must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    texts_path = _resolve_path(args.texts, root)
+    out_path = _resolve_path(args.out, root)
+    manifest_path = _resolve_path(args.manifest, root)
+
+    if not texts_path.is_file():
+        print(f"Error: texts parquet not found at {texts_path}", file=sys.stderr)
+        return 2
+
+    summary = score_texts_vader(
+        texts_path,
+        out_path,
+        batch_size=args.batch_size,
+        max_chars=args.max_chars,
+        manifest_path=manifest_path,
+        root=root,
+        config_sha256=cfg.config_sha256,
+    )
+    counts = summary["class_counts"]
+    mean_val = summary["mean_polarity"]
+    mean_str = f"{mean_val:.4f}" if isinstance(mean_val, float) else "n/a"
+    print(
+        "STHM score vader OK | "
+        f"rows={summary['rows']} | "
+        f"neg={counts['negative']} neu={counts['neutral']} pos={counts['positive']} | "
+        f"mean_polarity={mean_str} | "
+        f"elapsed={summary['elapsed_s']:.2f}s"
+    )
+    return 0
+
+
+def _cmd_score_transformer(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.scoring.transformer import MissingNlpDependenciesError, score_texts_transformer
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+    if args.max_length < 1:
+        print("Error: --max-length must be >= 1.", file=sys.stderr)
+        return 2
+    if args.max_chars < 1:
+        print("Error: --max-chars must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    texts_path = _resolve_path(args.texts, root)
+    out_path = _resolve_path(args.out, root)
+    manifest_path = _resolve_path(args.manifest, root)
+
+    try:
+        summary = score_texts_transformer(
+            texts_path,
+            out_path,
+            model_id=args.model_id,
+            revision=args.revision,
+            batch_size=args.batch_size,
+            max_length=args.max_length,
+            max_chars=args.max_chars,
+            device=args.device,
+            use_fp16_on_cuda=not args.no_fp16,
+            manifest_path=manifest_path,
+            root=root,
+            config_sha256=cfg.config_sha256,
+        )
+    except MissingNlpDependenciesError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    counts = summary["class_counts"]
+    mean_val = summary["mean_polarity"]
+    mean_str = f"{mean_val:.4f}" if isinstance(mean_val, float) else "n/a"
+    simplex_err = summary["max_simplex_error"]
+    simplex_str = f"{simplex_err:.2e}" if isinstance(simplex_err, float) else "n/a"
+    print(
+        "STHM score transformer OK | "
+        f"rows={summary['rows']} | "
+        f"neg={counts['negative']} neu={counts['neutral']} pos={counts['positive']} | "
+        f"mean_polarity={mean_str} | "
+        f"max_simplex_err={simplex_str} | "
+        f"elapsed={summary['elapsed_s']:.2f}s"
+    )
+    return 0
+
+
+def _cmd_score_verify(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.scoring.common import (
+        ScoreVerificationError,
+        register_scores_in_manifest,
+        verify_scores_parquet,
+    )
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    scores_path = _resolve_path(args.scores, root)
+    texts_path = _resolve_path(args.texts, root)
+    manifest_path = _resolve_path(args.manifest, root)
+
+    try:
+        summary = verify_scores_parquet(scores_path, texts_path, expected_kind=args.kind)
+    except FileNotFoundError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except ScoreVerificationError as exc:
+        print(f"Score verification failed: {exc}", file=sys.stderr)
+        return 1
+
+    register_scores_in_manifest(
+        manifest_path,
+        scores_path,
+        texts_path=texts_path,
+        root=root,
+        kind=args.kind,
+        command="sthm score verify",
+        rows=int(summary["rows"]),
+        config_sha256=cfg.config_sha256,
+    )
+    counts = summary["class_counts"]
+    simplex_err = summary["max_simplex_error"]
+    simplex_part = f" | max_simplex_err={simplex_err:.2e}" if isinstance(simplex_err, float) else ""
+    print(
+        f"STHM score verify OK ({args.kind}) | "
+        f"rows={summary['rows']} | "
+        f"neg={counts['negative']} neu={counts['neutral']} pos={counts['positive']}"
+        f"{simplex_part}"
+    )
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -279,7 +430,7 @@ def _cmd_stub(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the top-level CLI parser for all 7 sthm verbs."""
+    """Build the top-level CLI parser for sthm."""
     parser = argparse.ArgumentParser(
         prog="sthm",
         description="Socio-Technical Health Monitor (leakage-free temporal prediction toolkit).",
@@ -451,6 +602,131 @@ def build_parser() -> argparse.ArgumentParser:
     study_report = study_sub.add_parser("report", help="Generate static study report")
     study_report.add_argument("--config", required=True)
     study_report.set_defaults(func=_cmd_stub)
+
+    # 8. score
+    score_p = subparsers.add_parser(
+        "score",
+        help="Score texts with VADER or optional transformer and verify scores",
+    )
+    score_sub = score_p.add_subparsers(dest="subverb", required=True)
+
+    score_vader = score_sub.add_parser("vader", help="Score texts.parquet locally with VADER")
+    score_vader.add_argument("--config", required=True, help="Study config YAML path")
+    score_vader.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input texts.parquet path",
+    )
+    score_vader.add_argument(
+        "--out",
+        default="data/interim/scores_vader.parquet",
+        help="Output scores_vader.parquet path",
+    )
+    score_vader.add_argument(
+        "--batch-size",
+        type=int,
+        default=5000,
+        help="Streaming batch size (default 5000)",
+    )
+    score_vader.add_argument(
+        "--max-chars",
+        type=int,
+        default=2000,
+        help="Maximum characters per scored text (default 2000)",
+    )
+    score_vader.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    score_vader.add_argument("--root", default=".", help="Repository root for relative paths")
+    score_vader.set_defaults(func=_cmd_score_vader)
+
+    score_transformer = score_sub.add_parser(
+        "transformer",
+        help="Score texts.parquet with optional [nlp] transformer",
+    )
+    score_transformer.add_argument("--config", required=True, help="Study config YAML path")
+    score_transformer.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input texts.parquet path",
+    )
+    score_transformer.add_argument(
+        "--out",
+        default="data/interim/scores_roberta.parquet",
+        help="Output scores_roberta.parquet path",
+    )
+    score_transformer.add_argument(
+        "--model-id",
+        default="cardiffnlp/twitter-roberta-base-sentiment-latest",
+        help="HuggingFace sentiment model identifier",
+    )
+    score_transformer.add_argument(
+        "--revision",
+        default=None,
+        help="Optional HuggingFace commit revision",
+    )
+    score_transformer.add_argument(
+        "--batch-size",
+        type=int,
+        default=64,
+        help="Inference batch size (default 64)",
+    )
+    score_transformer.add_argument(
+        "--max-length",
+        type=int,
+        default=512,
+        help="Tokenizer max_length (default 512)",
+    )
+    score_transformer.add_argument(
+        "--max-chars",
+        type=int,
+        default=2000,
+        help="Maximum characters per scored text (default 2000)",
+    )
+    score_transformer.add_argument(
+        "--device",
+        default=None,
+        help="Optional PyTorch device override (e.g. cuda or cpu)",
+    )
+    score_transformer.add_argument(
+        "--no-fp16",
+        action="store_true",
+        help="Disable automatic fp16 autocast on CUDA",
+    )
+    score_transformer.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    score_transformer.add_argument("--root", default=".", help="Repository root for relative paths")
+    score_transformer.set_defaults(func=_cmd_score_transformer)
+
+    score_verify = score_sub.add_parser(
+        "verify",
+        help="Verify scores parquet invariants and register in manifest",
+    )
+    score_verify.add_argument("--config", required=True, help="Study config YAML path")
+    score_verify.add_argument("--scores", required=True, help="Path to scores parquet file")
+    score_verify.add_argument(
+        "--kind",
+        required=True,
+        choices=["vader", "roberta"],
+        help="Expected score schema kind",
+    )
+    score_verify.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input texts.parquet path",
+    )
+    score_verify.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    score_verify.add_argument("--root", default=".", help="Repository root for relative paths")
+    score_verify.set_defaults(func=_cmd_score_verify)
 
     return parser
 

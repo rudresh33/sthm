@@ -54,7 +54,7 @@ def test_cli_demo_prints_no_raw_text_or_dashes(capsys: pytest.CaptureFixture[str
     assert "example.org" not in captured.out
 
 
-def test_cli_has_all_seven_verbs() -> None:
+def test_cli_has_expected_verbs() -> None:
     parser = build_parser()
     subparsers_action = next(
         action for action in parser._actions if getattr(action, "choices", None) is not None
@@ -66,6 +66,7 @@ def test_cli_has_all_seven_verbs() -> None:
         "verify",
         "nlp",
         "annotate",
+        "score",
         "study",
     }
 
