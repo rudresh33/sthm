@@ -1,0 +1,222 @@
+{
+  "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+  "feature_blocks": {
+    "comms_volume": [
+      "n_comms_pre_t0",
+      "n_jira_comments_pre_t0",
+      "n_emails_pre_t0",
+      "has_pre_t0_comms",
+      "has_pre_t0_jira_comments",
+      "has_pre_t0_emails",
+      "n_unique_authors_pre_t0"
+    ],
+    "roberta": [
+      "roberta_polarity_mean",
+      "roberta_polarity_min",
+      "roberta_polarity_max",
+      "roberta_polarity_std",
+      "roberta_neg_share",
+      "roberta_pos_share",
+      "roberta_max_softmax_score_mean"
+    ],
+    "structural": [
+      "project",
+      "issue_type",
+      "priority_t0",
+      "status_t0",
+      "has_assignee_t0",
+      "n_components_t0",
+      "has_fix_version_t0",
+      "n_issue_links_t0",
+      "description_len_t0",
+      "n_changelog_events_pre_t0",
+      "days_since_last_changelog_event_t0",
+      "reporter_prior_issues_asof_t0"
+    ],
+    "vader": [
+      "vader_polarity_mean",
+      "vader_polarity_min",
+      "vader_polarity_max",
+      "vader_polarity_std",
+      "vader_neg_share",
+      "vader_pos_share"
+    ]
+  },
+  "g2_power_floor_pass": true,
+  "git_commit": "197db84",
+  "non_label_era_row_counts": {
+    "embargo": 392,
+    "test": 1138,
+    "train": 8927,
+    "val": 1045
+  },
+  "power_floor_min_test_positives": 100,
+  "projected_test_positives_point": 667.73,
+  "projected_test_positives_wilson_lo": 656.07,
+  "schema_version": 1,
+  "std_ddof": 0,
+  "sthm_version": "0.1.0",
+  "study_id": "hadoop-stalling-v1",
+  "test_labels_preserved_null": true,
+  "total_cohort_rows": 11502,
+  "train_feature_missingness": {
+    "days_since_last_changelog_event_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "description_len_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "has_assignee_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "has_fix_version_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "has_pre_t0_comms": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "has_pre_t0_emails": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "has_pre_t0_jira_comments": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "issue_type": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_changelog_events_pre_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_comms_pre_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_components_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_emails_pre_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_issue_links_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_jira_comments_pre_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "n_unique_authors_pre_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "priority_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "project": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "reporter_prior_issues_asof_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "roberta_max_softmax_score_mean": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_neg_share": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_polarity_max": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_polarity_mean": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_polarity_min": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_polarity_std": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "roberta_pos_share": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "status_t0": {
+      "missing_count": 0,
+      "missing_rate": 0.0
+    },
+    "vader_neg_share": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "vader_polarity_max": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "vader_polarity_mean": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "vader_polarity_min": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "vader_polarity_std": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    },
+    "vader_pos_share": {
+      "missing_count": 3686,
+      "missing_rate": 0.412905
+    }
+  },
+  "train_pre_t0_comms_coverage": {
+    "any_channel": {
+      "count": 5241,
+      "rate": 0.587095
+    },
+    "both_channels": {
+      "count": 122,
+      "rate": 0.013666
+    },
+    "email": {
+      "count": 183,
+      "rate": 0.0205
+    },
+    "jira_comment": {
+      "count": 5180,
+      "rate": 0.580262
+    }
+  },
+  "train_pre_t0_message_totals": {
+    "email": 272,
+    "jira_comment": 22379,
+    "total": 22651
+  },
+  "train_row_count": 8927,
+  "train_stalled_count": 5238,
+  "train_stalled_prevalence": 0.586759,
+  "train_stalled_prevalence_wilson_95": {
+    "lower": 0.576509,
+    "upper": 0.596935
+  }
+}

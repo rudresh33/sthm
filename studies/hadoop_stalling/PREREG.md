@@ -12,7 +12,7 @@
 
 - This document is finalized and frozen at G2 after train-only feature diagnostics and train/validation-era human validation checks, and before any validation-era or test-era model evaluation.
 - Test-era labels are sealed in `data/processed/labels_test.parquet` (`1,138` rows) and preserved as null inside `data/interim/issues_t0.parquet` and `data/processed/features_t0.parquet`. They are never accessed before a single execution of `sthm study unlock-test`.
-- `[PENDING_G2]` and `[PENDING_RQ1]` mark empirical diagnostics from `sthm build features` (`artifacts/g2_train_audit.json`) and `sthm annotate irr` (`artifacts/irr_report.json`) to be filled prior to freezing `status: frozen` and tagging `prereg-v1`.
+- Train-only feature audit diagnostics from `sthm build features` (`artifacts/g2_train_audit.json`) are recorded below. Remaining `[PENDING_RQ1]` and `[PENDING_G2]` fields mark human validation / IRR diagnostics (`sthm annotate irr`, `artifacts/irr_report.json`), link audit results, contingency decisions (`C1`, `C2`, `C3`), and final freeze metadata to be filled prior to setting `status: frozen` and tagging `prereg-v1`.
 
 ## 1. Research questions and hypotheses
 
@@ -118,6 +118,22 @@ Feature assembly (`sthm build features` in `src/sthm/features/build.py`) enforce
    **Zero-comms convention:** All 7 columns are explicitly `NaN` (`float("nan")`) when `n_comms_pre_t0 == 0`.
    **Probability caveat:** `roberta_max_softmax_score_mean` summarizes raw softmax peak probabilities from the pretrained classifier and is never interpreted as calibrated confidence.
 
+### 6.3 Verified train-only G2 feature audit
+
+Source artifact: [g2_train_audit.json](../../artifacts/g2_train_audit.json) (computed strictly on the `8,927` training-era rows of `data/processed/features_t0.parquet`; `total_cohort_rows = 11,502`; `test_labels_preserved_null: true`).
+
+| Train-only diagnostic (`N_train = 8,927`) | Verified count / rate |
+|---|---|
+| Pre-t0 communication coverage (any channel) | `5,241 / 8,927` (`58.71%`, exact `0.587095`) |
+| Pre-t0 JIRA comment coverage | `5,180 / 8,927` (`58.03%`, exact `0.580262`) |
+| Pre-t0 linked email coverage | `183 / 8,927` (`2.05%`, exact `0.0205`) |
+| Pre-t0 both-channel coverage (`jira_comment` and `email`) | `122 / 8,927` (`1.37%`, exact `0.013666`) |
+| Train pre-t0 message totals | `22,651` (`22,379` `jira_comment`, `272` `email`) |
+| Structural (12) and comms-volume (7) feature missingness | `0 / 8,927` (`0.0%`) across all 19 features |
+| Sentiment (`vader_*` 6, `roberta_*` 7) NaN missingness | `3,686 / 8,927` (`41.29%`, exact `0.412905`) on zero-comms train rows |
+
+**Channel composition note.** Pre-t0 communication signal in the training era is JIRA-comment-dominated: `58.03%` of training tickets have pre-t0 JIRA comments (`22,379` of `22,651` train pre-t0 messages, `98.80%`), whereas `2.05%` have linked pre-t0 dev-list emails (`272` of `22,651` messages, `1.20%`) and `1.37%` have both channels. Sentiment NaN missingness (`41.29%`, `3,686` rows) matches the exact zero-comms complement (`8,927 - 5,241 = 3,686`), confirming `0.0%` unexpected missingness among tickets with pre-t0 communication.
+
 ## 7. Chronological split, embargo, and test lock
 
 | Split era | `t0` UTC range | Cohort rows | Use |
@@ -145,17 +161,17 @@ Feature assembly (`sthm build features` in `src/sthm/features/build.py`) enforce
   - **C1 (low human IRR):** If unweighted Cohen's kappa `< 0.40`, drop sentiment polarity/share columns from primary confirmatory models and retain communication volume/participation features only; sentiment variants move to secondary sensitivity analysis.
   - **C2 (scorer selection):** Select RoBERTa unless VADER stratum-weighted macro-F1 strictly exceeds RoBERTa stratum-weighted macro-F1 (`Model C` vs `Model D` primary designation); report the alternate scorer as sensitivity.
   - **C3 (link precision):** If audited 150-link stratum-weighted precision `< 0.85`, restrict email links to `subject_key`, log a type `P` deviation in `DEVIATIONS.md`, and re-audit 100 fresh `subject_key` links before test unlock.
-  - **C4 (low exposure):** If train-era pre-t0 communication coverage is `< 10%`, proceed and add a subgroup analysis restricted to tickets with `has_pre_t0_comms == True`.
+  - **C4 (low exposure):** Not triggered (`58.71%` train-era pre-t0 coverage, `5,241 / 8,927 >= 10%`; pre-t0 communication signal is JIRA-comment-dominated at `58.03%` vs. `2.05%` email and `1.37%` both). Rule retained for record: if coverage had been `< 10%`, proceed and add a subgroup analysis restricted to tickets with `has_pre_t0_comms == True`.
   - **C5 (power floor):** Passed (`projected_test_positives_wilson_lo = 656.07 >= 100`).
 
-## 10. Pending G2 freeze register
+## 10. G2 freeze register
 
 | Quantity | Value | Source |
 |---|---|---|
-| Train feature coverage (`any_channel`, `jira_comment`, `email`) | `[PENDING_G2]` | `artifacts/g2_train_audit.json` |
-| Train feature missingness (`vader_*`, `roberta_*`) | `[PENDING_G2]` | `artifacts/g2_train_audit.json` |
+| Train feature coverage (`any_channel`, `jira_comment`, `email`, `both_channels`) | `58.71%` (`5,241 / 8,927`) any channel; `58.03%` (`5,180`) JIRA comments; `2.05%` (`183`) email; `1.37%` (`122`) both; `22,651` train pre-t0 messages (`22,379` JIRA comments, `272` email; signal is JIRA-comment-dominated) | `artifacts/g2_train_audit.json` |
+| Train feature missingness (`structural`, `comms_volume`, `vader_*`, `roberta_*`) | `0.0%` (`0 / 8,927`) across all 12 structural and 7 comms-volume features; `41.29%` (`3,686 / 8,927`, exact `0.412905`) NaN sentiment missingness across all `vader_*` and `roberta_*` features on zero-comms train rows | `artifacts/g2_train_audit.json` |
 | Human-human Cohen's kappa (200 double items) & Krippendorff's alpha (nominal / ordinal) | `[PENDING_RQ1]` | `artifacts/irr_report.json` |
 | Adjudicated macro-F1 (stratum-weighted & unweighted): RoBERTa vs. VADER | `[PENDING_RQ1]` | `artifacts/irr_report.json` |
 | Audited link precision (150 links: `subject_key`, `body_key`) | `[PENDING_RQ1]` | Link audit |
-| Contingency decisions C1, C2, C3, C4 | `[PENDING_G2]` | Logged in `DEVIATIONS.md` |
+| Contingency decisions C1, C2, C3, C4, C5 | `C4` not triggered (`58.71% >= 10%`); `C5` passed (`656.07 >= 100`); `C1`, `C2`, `C3` `[PENDING_G2]` | `artifacts/g2_train_audit.json` / `DEVIATIONS.md` |
 | Final frozen commit SHA & `prereg-v1` tag | `[PENDING_G2]` | `git tag prereg-v1` |
