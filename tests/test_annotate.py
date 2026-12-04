@@ -13,12 +13,15 @@ import pytest
 
 from sthm.annotate import (
     BLINDED_WORKSHEET_COLUMNS,
+    LINK_AUDIT_WORKSHEET_COLUMNS,
     compute_cohen_kappa,
     compute_confusion_matrix,
     compute_exact_agreement,
     compute_krippendorff_alpha,
     evaluate_irr,
+    evaluate_link_audit,
     sample_annotation_sheets,
+    sample_link_audit,
 )
 from sthm.cli import main
 from sthm.config import load_config
@@ -671,3 +674,393 @@ def test_irr_cli_and_model_macro_f1_weighted_and_unweighted(
     assert no_gold_report["gold_source"] == "consensus_and_single"
     assert no_gold_report["n_gold"] == 3
     assert no_gold_report["n_unresolved_disagreements"] == 1
+
+
+def _write_link_audit_fixture(tmp_path: Path) -> dict[str, Any]:
+    interim_dir = tmp_path / "data" / "interim"
+    interim_dir.mkdir(parents=True, exist_ok=True)
+
+    issues_schema = pa.schema(
+        [
+            ("iid", pa.int64()),
+            ("key_t0", pa.string()),
+            ("created_ms", pa.int64()),
+            ("t0_ms", pa.int64()),
+            ("split_era", pa.string()),
+        ]
+    )
+    issues_rows = [
+        {
+            "iid": 1,
+            "key_t0": "HADOOP-1",
+            "created_ms": T0_TRAIN - 10**9,
+            "t0_ms": T0_TRAIN,
+            "split_era": "train",
+        },
+        {
+            "iid": 2,
+            "key_t0": "HDFS-2",
+            "created_ms": T0_VAL - 10**9,
+            "t0_ms": T0_VAL,
+            "split_era": "val",
+        },
+        {
+            "iid": 3,
+            "key_t0": "HADOOP-3",
+            "created_ms": T0_TEST - 10**9,
+            "t0_ms": T0_TEST,
+            "split_era": "test",
+        },
+    ]
+    pq.write_table(
+        pa.table(
+            {f.name: [r[f.name] for r in issues_rows] for f in issues_schema},
+            schema=issues_schema,
+        ),
+        interim_dir / "issues_t0.parquet",
+    )
+
+    long_body = ("synthetic hadoop link prose " * 95).strip() + " link_tail_outside_limit"
+    assert len(long_body) > 2000
+
+    texts_rows: list[dict[str, Any]] = []
+    links_rows: list[dict[str, Any]] = []
+    for lt in ("subject_key", "body_key"):
+        for rep in range(8):
+            uid = f"uid_{lt}_{rep}"
+            is_val = rep % 2 == 1
+            ticket_key = "HDFS-2" if is_val else "HADOOP-1"
+            ts = (T0_VAL if is_val else T0_TRAIN) - (rep + 1) * 86_400_000
+            body = long_body if (lt == "subject_key" and rep == 0) else f"SECRET_LINK_TEXT_{uid}"
+            texts_rows.append(
+                {
+                    "uid": uid,
+                    "channel": "email",
+                    "source_id": f"<{uid}@example.org>",
+                    "created_ms": ts,
+                    "author_hash": f"auth_{rep % 3}",
+                    "issue_key": None,
+                    "cleaned_text": body,
+                    "n_chars": len(body),
+                    "list_name": "common-dev_example.org",
+                }
+            )
+            links_rows.append(
+                {
+                    "uid": uid,
+                    "ticket_key": ticket_key,
+                    "link_type": lt,
+                    "created_ms": ts,
+                }
+            )
+
+    # Inject test-era links that must NEVER be sampled
+    for idx in range(4):
+        bad_uid = f"uid_test_link_{idx}"
+        bad_text = f"FORBIDDEN_TEST_LINK_TEXT_{idx}"
+        texts_rows.append(
+            {
+                "uid": bad_uid,
+                "channel": "email",
+                "source_id": f"<{bad_uid}@example.org>",
+                "created_ms": T0_TEST - 5000,
+                "author_hash": "auth_bad",
+                "issue_key": None,
+                "cleaned_text": bad_text,
+                "n_chars": len(bad_text),
+                "list_name": "common-dev_example.org",
+            }
+        )
+        links_rows.append(
+            {
+                "uid": bad_uid,
+                "ticket_key": "HADOOP-3",
+                "link_type": "subject_key" if idx % 2 == 0 else "body_key",
+                "created_ms": T0_TEST - 5000,
+            }
+        )
+
+    texts_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("channel", pa.string()),
+            ("source_id", pa.string()),
+            ("created_ms", pa.int64()),
+            ("author_hash", pa.string()),
+            ("issue_key", pa.string()),
+            ("cleaned_text", pa.string()),
+            ("n_chars", pa.int32()),
+            ("list_name", pa.string()),
+        ]
+    )
+    links_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("ticket_key", pa.string()),
+            ("link_type", pa.string()),
+            ("created_ms", pa.int64()),
+        ]
+    )
+
+    def _cols(schema: pa.Schema, rows: list[dict[str, Any]]) -> dict[str, list[Any]]:
+        return {f.name: [r[f.name] for r in rows] for f in schema}
+
+    pq.write_table(
+        pa.table(_cols(texts_schema, texts_rows), schema=texts_schema),
+        interim_dir / "texts.parquet",
+    )
+    pq.write_table(
+        pa.table(_cols(links_schema, links_rows), schema=links_schema),
+        interim_dir / "links.parquet",
+    )
+    return {
+        "issues": interim_dir / "issues_t0.parquet",
+        "texts": interim_dir / "texts.parquet",
+        "links": interim_dir / "links.parquet",
+        "raw_text_lookup": {r["uid"]: r["cleaned_text"] for r in texts_rows},
+    }
+
+
+def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_link_audit_fixture(tmp_path)
+    raw_lookup: dict[str, str] = fix["raw_text_lookup"]
+
+    out_a = tmp_path / "link_a"
+    out_b = tmp_path / "link_b"
+    sum_a = sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_a,
+        n_total=8,
+        root=tmp_path,
+    )
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_b,
+        n_total=8,
+        root=tmp_path,
+    )
+
+    assert sum_a["eligible_frame_size"] == 16
+    assert sum_a["frame_stratum_sizes"] == {"body_key": 8, "subject_key": 8}
+    assert sum_a["sample_stratum_counts"] == {"body_key": 4, "subject_key": 4}
+    for fname in (
+        "link_audit_sheet.csv",
+        "link_audit_sheet.jsonl",
+        "link_sample_key.jsonl",
+    ):
+        assert (out_a / fname).read_bytes() == (out_b / fname).read_bytes()
+
+    with (out_a / "link_audit_sheet.csv").open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        assert tuple(reader.fieldnames or ()) == LINK_AUDIT_WORKSHEET_COLUMNS
+        sheet_rows = list(reader)
+        assert len(sheet_rows) == 8
+        for row in sheet_rows:
+            assert "link_type" not in row
+            assert "split_era" not in row
+            assert row["ticket_key"] != "HADOOP-3"
+            assert not row["uid"].startswith("uid_test_link_")
+            assert row["scored_text"] == truncate_scored_text(raw_lookup[row["uid"]], 2000)
+            assert len(row["scored_text"]) <= 2000
+            assert row["is_true_link"] == ""
+            assert row["unsure"] == ""
+
+    key_text = (out_a / "link_sample_key.jsonl").read_text(encoding="utf-8")
+    assert "SECRET_LINK_TEXT_" not in key_text
+    assert "FORBIDDEN_TEST_LINK_TEXT_" not in key_text
+    assert "link_tail_outside_limit" not in key_text
+
+    # Reject test era explicitly
+    with pytest.raises(ValueError, match="Test-era links"):
+        sample_link_audit(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            out_dir=tmp_path / "link_err",
+            n_total=4,
+            allowed_eras=("train", "test"),
+        )
+
+    # C3 re-audit via CLI: subject_key only and disjoint from prior sample
+    reaudit_dir = tmp_path / "link_reaudit"
+    rc = main(
+        [
+            "annotate",
+            "links",
+            "sample",
+            "--config",
+            str(cfg_path),
+            "--issues",
+            str(fix["issues"]),
+            "--texts",
+            str(fix["texts"]),
+            "--links",
+            str(fix["links"]),
+            "--out-dir",
+            str(reaudit_dir),
+            "--n-total",
+            "4",
+            "--link-type",
+            "subject_key",
+            "--exclude-key",
+            str(out_a / "link_sample_key.jsonl"),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "STHM annotate links sample OK" in captured.out
+    assert "SECRET_LINK_TEXT_" not in captured.out
+    assert "SECRET_LINK_TEXT_" not in captured.err
+    assert "link_tail_outside_limit" not in captured.out
+
+    prior_pairs = {
+        (json.loads(line)["uid"], json.loads(line)["ticket_key"])
+        for line in key_text.splitlines()
+        if line.strip()
+    }
+    reaudit_key = [
+        json.loads(line)
+        for line in (reaudit_dir / "link_sample_key.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(reaudit_key) == 4
+    assert all(row["link_type"] == "subject_key" for row in reaudit_key)
+    reaudit_pairs = {(row["uid"], row["ticket_key"]) for row in reaudit_key}
+    assert reaudit_pairs.isdisjoint(prior_pairs)
+
+
+def test_link_audit_eval_analytical_precision_wilson_and_c3_trigger(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg_path = _write_test_config(tmp_path)
+    key_path = tmp_path / "link_sample_key.jsonl"
+    sheet_fail_path = tmp_path / "link_sheet_fail.csv"
+    sheet_pass_path = tmp_path / "link_sheet_pass.csv"
+
+    # 8 items: 4 subject_key (frame=100, weight=0.25), 4 body_key (frame=300, weight=0.75)
+    key_rows = [
+        {
+            "item_id": f"LNK-000{i + 1}",
+            "uid": f"u_{i + 1}",
+            "ticket_key": "HADOOP-1",
+            "link_type": "subject_key" if i < 4 else "body_key",
+            "frame_stratum_size": 100 if i < 4 else 300,
+            "sample_stratum_size": 4,
+            "split_era": "train",
+        }
+        for i in range(8)
+    ]
+    key_path.write_text(
+        "\n".join(json.dumps(r) for r in key_rows) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    # Trigger C3: subject 4/4=1.0, body 2/4=0.5 -> unweighted=0.75, weighted=0.625 < 0.85
+    fail_tokens = ["yes", "TRUE", "1", "true", "yes", "1", "no", "FALSE"]
+    sheet_fail_lines = ["item_id,uid,ticket_key,channel,scored_text,is_true_link,unsure,note"]
+    for i, tok in enumerate(fail_tokens):
+        uns = "1" if i == 6 else "0"
+        sheet_fail_lines.append(
+            f"LNK-000{i + 1},u_{i + 1},HADOOP-1,email,SECRET_BODY_{i},{tok},{uns},"
+        )
+    sheet_fail_path.write_text(
+        "\n".join(sheet_fail_lines) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    out_fail = tmp_path / "artifacts" / "link_audit_fail.json"
+    rep_fail = evaluate_link_audit(
+        sheet_path=sheet_fail_path,
+        key_path=key_path,
+        out_path=out_fail,
+    )
+    assert rep_fail["n_evaluated"] == 8
+    assert rep_fail["n_unsure"] == 1
+    assert rep_fail["unweighted"]["precision"] == pytest.approx(0.75)
+    assert rep_fail["by_stratum"]["subject_key"]["precision"] == pytest.approx(1.0)
+    assert rep_fail["by_stratum"]["body_key"]["precision"] == pytest.approx(0.5)
+    assert rep_fail["stratum_weighted"]["precision"] == pytest.approx(0.625)
+    assert rep_fail["c3_restrict_to_subject_key_triggered"] is True
+    assert rep_fail["c3_recommended_action"] == "restrict_to_subject_key_and_reaudit_100"
+    assert "SECRET_BODY_" not in out_fail.read_text(encoding="utf-8")
+
+    # Exact Wilson 95% CI check for 4/4 (p=1 -> lower = 1 / (1 + z^2/n))
+    z2 = 1.959963984540054**2
+    expected_sub_lo = 1.0 / (1.0 + z2 / 4.0)
+    assert rep_fail["by_stratum"]["subject_key"]["wilson_95"]["lower"] == pytest.approx(
+        expected_sub_lo
+    )
+
+    # Excluding 1 unsure false body_key item: body_key=2/3 -> weighted = 0.25 + 0.75*(2/3) = 0.75
+    assert rep_fail["excluding_unsure"]["stratum_weighted"]["precision"] == pytest.approx(0.75)
+
+    # Passing case via CLI: all 8 true -> precision = 1.0 >= 0.85 -> C3 False
+    sheet_pass_lines = ["item_id,uid,ticket_key,channel,scored_text,is_true_link,unsure,note"]
+    for i in range(8):
+        sheet_pass_lines.append(f"LNK-000{i + 1},u_{i + 1},HADOOP-1,email,SECRET_BODY_{i},true,0,")
+    sheet_pass_path.write_text(
+        "\n".join(sheet_pass_lines) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    out_pass = tmp_path / "artifacts" / "link_audit_report.json"
+    rc = main(
+        [
+            "annotate",
+            "links",
+            "eval",
+            "--config",
+            str(cfg_path),
+            "--sheet",
+            str(sheet_pass_path),
+            "--key",
+            str(key_path),
+            "--out",
+            str(out_pass),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "STHM annotate links eval OK" in captured.out
+    assert "c3_triggered=False" in captured.out
+    assert "SECRET_BODY_" not in captured.out
+    assert "SECRET_BODY_" not in captured.err
+    rep_pass = json.loads(out_pass.read_text(encoding="utf-8"))
+    assert rep_pass["stratum_weighted"]["precision"] == pytest.approx(1.0)
+    assert rep_pass["c3_restrict_to_subject_key_triggered"] is False
+    assert not list(out_pass.parent.glob("*.tmp"))
+
+    # Invalid label token raises ValueError
+    bad_sheet = tmp_path / "bad_sheet.csv"
+    bad_sheet.write_text(
+        "item_id,uid,ticket_key,channel,scored_text,is_true_link,unsure,note\n"
+        "LNK-0001,u_1,HADOOP-1,email,TEXT,maybe,0,\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError, match="Invalid or missing"):
+        evaluate_link_audit(
+            sheet_path=bad_sheet,
+            key_path=key_path,
+            out_path=tmp_path / "artifacts" / "bad.json",
+        )

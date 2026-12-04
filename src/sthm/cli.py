@@ -539,6 +539,74 @@ def _cmd_annotate_irr(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_annotate_links_sample(args: argparse.Namespace) -> int:
+    from sthm.annotate.links import sample_link_audit
+    from sthm.config import load_config
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+    if args.max_chars < 1:
+        print("Error: --max-chars must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    summary = sample_link_audit(
+        cfg,
+        issues_path=_resolve_path(args.issues, root),
+        texts_path=_resolve_path(args.texts, root),
+        links_path=_resolve_path(args.links, root),
+        out_dir=_resolve_path(args.out_dir, root),
+        n_total=args.n_total,
+        link_type=args.link_type,
+        exclude_key_path=(
+            _resolve_path(args.exclude_key, root) if args.exclude_key is not None else None
+        ),
+        seed=args.seed,
+        max_chars=args.max_chars,
+        batch_size=args.batch_size,
+        root=root,
+    )
+    strata = summary["sample_stratum_counts"]
+    strata_str = ",".join(f"{k}={v}" for k, v in sorted(strata.items()))
+    print(
+        "STHM annotate links sample OK | "
+        f"frame={summary['eligible_frame_size']} | "
+        f"n_total={summary['n_total']} | "
+        f"strata={strata_str} | "
+        f"seed={summary['seed']}"
+    )
+    return 0
+
+
+def _cmd_annotate_links_eval(args: argparse.Namespace) -> int:
+    from sthm.annotate.links import evaluate_link_audit
+    from sthm.config import load_config
+    from sthm.manifest import get_git_provenance
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    git_commit, _ = get_git_provenance(root)
+    report = evaluate_link_audit(
+        sheet_path=_resolve_path(args.sheet, root),
+        key_path=_resolve_path(args.key, root),
+        out_path=_resolve_path(args.out, root),
+        config_sha256=cfg.config_sha256,
+        git_commit=git_commit,
+    )
+    unw = report["unweighted"]["precision"]
+    stw = report["stratum_weighted"]["precision"]
+    print(
+        "STHM annotate links eval OK | "
+        f"n={report['n_evaluated']} | "
+        f"unweighted={unw:.4f} | "
+        f"stratum_weighted={stw:.4f} | "
+        f"c3_triggered={report['c3_restrict_to_subject_key_triggered']}"
+    )
+    return 0
+
+
 def _cmd_study_train_val(args: argparse.Namespace) -> int:
     from sthm.config import load_config
     from sthm.modeling.train import run_train_val
@@ -1002,9 +1070,91 @@ def build_parser() -> argparse.ArgumentParser:
     ann_irr.add_argument("--root", default=".", help="Repository root for relative paths")
     ann_irr.set_defaults(func=_cmd_annotate_irr)
 
-    for target in ("import", "kappa", "links"):
+    for target in ("import", "kappa"):
         p = ann_sub.add_parser(target, help=f"Annotation {target} command")
         p.set_defaults(func=_cmd_stub)
+
+    ann_links = ann_sub.add_parser(
+        "links",
+        help="Sample or evaluate email-to-ticket link precision audit (Contingency C3)",
+    )
+    ann_links_sub = ann_links.add_subparsers(dest="links_subverb", required=True)
+
+    links_sample = ann_links_sub.add_parser(
+        "sample",
+        help="Draw stratified blinded link-audit worksheet and separate sample key",
+    )
+    links_sample.add_argument("--config", required=True, help="Study config YAML path")
+    links_sample.add_argument(
+        "--issues",
+        default="data/interim/issues_t0.parquet",
+        help="Input cohort issues_t0.parquet path",
+    )
+    links_sample.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input unified texts.parquet path",
+    )
+    links_sample.add_argument(
+        "--links",
+        default="data/interim/links.parquet",
+        help="Input email-to-ticket links.parquet path",
+    )
+    links_sample.add_argument(
+        "--out-dir",
+        default="data/annotation",
+        help="Output directory for blinded link worksheet and link_sample_key.jsonl",
+    )
+    links_sample.add_argument("--n-total", type=int, default=None, help="Total links to sample")
+    links_sample.add_argument(
+        "--link-type",
+        choices=["all", "subject_key", "body_key"],
+        default="all",
+        help="Filter link_type stratum (use subject_key for Contingency C3 re-audit)",
+    )
+    links_sample.add_argument(
+        "--exclude-key",
+        default=None,
+        help="Optional prior link_sample_key.jsonl path to exclude already-audited links",
+    )
+    links_sample.add_argument("--seed", type=int, default=None, help="Deterministic RNG seed")
+    links_sample.add_argument(
+        "--max-chars",
+        type=int,
+        default=2000,
+        help="Word-boundary truncation limit matching scored text (default 2000)",
+    )
+    links_sample.add_argument(
+        "--batch-size",
+        type=int,
+        default=10_000,
+        help="Streaming parquet batch size (default 10000)",
+    )
+    links_sample.add_argument("--root", default=".", help="Repository root for relative paths")
+    links_sample.set_defaults(func=_cmd_annotate_links_sample)
+
+    links_eval = ann_links_sub.add_parser(
+        "eval",
+        help="Evaluate completed link-audit worksheet and check Contingency C3",
+    )
+    links_eval.add_argument("--config", required=True, help="Study config YAML path")
+    links_eval.add_argument(
+        "--sheet",
+        required=True,
+        help="Completed link_audit_sheet.csv or .jsonl path",
+    )
+    links_eval.add_argument(
+        "--key",
+        required=True,
+        help="Matching link_sample_key.jsonl path",
+    )
+    links_eval.add_argument(
+        "--out",
+        default="artifacts/link_audit_report.json",
+        help="Output link audit JSON report path",
+    )
+    links_eval.add_argument("--root", default=".", help="Repository root for relative paths")
+    links_eval.set_defaults(func=_cmd_annotate_links_eval)
 
     # 7. study
     study_p = subparsers.add_parser("study", help="Run models, unlock test split, or build report")
