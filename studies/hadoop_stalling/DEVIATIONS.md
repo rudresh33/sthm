@@ -1,4 +1,4 @@
-# Study Deviations Log: `hadoop-stalling-v1`
+﻿# Study Deviations Log: `hadoop-stalling-v1`
 
 This file is an append-only audit log for deviations, methodological clarifications, and pre-declared contingency activations affecting `studies/hadoop_stalling/config.yaml` or `studies/hadoop_stalling/PREREG.md`. Corrections are added as new entries rather than editing prior entries.
 
@@ -32,7 +32,7 @@ This file is an append-only audit log for deviations, methodological clarificati
 ## Logged entries
 
 ### D-001: Cross-era identifier normalization in Pass-0 `build_ctx` and `build_key_alias_map`
-- **Timestamp (UTC):** 2026-12-04T16:00:00Z
+- **Timestamp (UTC):** 2026-12-04T10:30:00Z
 - **Commit SHA:** `bc5699d` / `e4d3b69`
 - **Affected PREREG section:** Section 5 (Pass-0 cross-era identifier normalization audit note)
 - **Type:** `M`
