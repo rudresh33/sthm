@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime
+from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
+from sthm.config import load_config
+from sthm.features import VADER_FEATURES, build_features
 from sthm.landmark.cohort import MODEL_B, Admit, LandmarkCfg, admit, build
 from sthm.landmark.labels import label_issue
 from sthm.landmark.replay import (
@@ -648,3 +653,167 @@ def test_4d_resolved_pre_t0_reopened_post_t0_is_excluded() -> None:
     res = admit(iss, CFG, build_ctx([iss]))
     assert res is EXCL_RESOLVED_T0
     assert res.rule_id == "C01_resolved_before_t0"
+
+
+def test_5_feature_assembly_future_perturbation_invariance(tmp_path: Path) -> None:
+    """Invariant 5: feature table stays bit-identical under ts >= t0 comms perturbations."""
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "status: draft",
+                "study_id: inv5-test",
+                'snapshot_utc: "2026-12-03T00:00:00Z"',
+                "seed: 7",
+                "n_jobs: 2",
+                "sources:",
+                "  jira:",
+                '    base_url: "https://issues.example.org/jira"',
+                "    projects: [HDFS]",
+                '    created_from: "2019-01-01"',
+                '    created_to: "2021-12-31"',
+                "    request_interval_s: 0.0",
+                '    user_agent: "sthm-test/0.1.0 (mailto:test@example.org)"',
+                "features:",
+                "  default: deny",
+                "  model_B_structural:",
+                *[f"    - {col}" for col in MODEL_B],
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    study_cfg = load_config(cfg_path)
+
+    sim = Sim("HDFS-10", created=C0, iid=10).at(C0 + 2 * DAY_MS).comp(1)
+    iss = parse_issue(sim.doc())
+    pairs = list(build(lambda: [iss], CFG))
+    assert len(pairs) == 1
+    row, lab = pairs[0]
+
+    issues_path = tmp_path / "issues_t0.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "iid": pa.array([row.iid], type=pa.int64()),
+                "key_t0": pa.array([row.key_t0], type=pa.string()),
+                "created_ms": pa.array([row.created], type=pa.int64()),
+                "t0_ms": pa.array([row.t0], type=pa.int64()),
+                "split_era": pa.array(["train"], type=pa.string()),
+                "project": pa.array([row.project], type=pa.string()),
+                "issue_type": pa.array([row.issue_type], type=pa.string()),
+                "priority_t0": pa.array([row.priority_t0], type=pa.string()),
+                "status_t0": pa.array([row.status_t0], type=pa.string()),
+                "has_assignee_t0": pa.array([row.has_assignee_t0], type=pa.bool_()),
+                "n_components_t0": pa.array([row.n_components_t0], type=pa.int32()),
+                "has_fix_version_t0": pa.array([row.has_fix_version_t0], type=pa.bool_()),
+                "n_issue_links_t0": pa.array([row.n_issue_links_t0], type=pa.int32()),
+                "description_len_t0": pa.array([row.description_len_t0], type=pa.int32()),
+                "n_changelog_events_pre_t0": pa.array(
+                    [row.n_changelog_events_pre_t0], type=pa.int32()
+                ),
+                "days_since_last_changelog_event_t0": pa.array(
+                    [row.days_since_last_changelog_event_t0], type=pa.float64()
+                ),
+                "reporter_prior_issues_asof_t0": pa.array(
+                    [row.reporter_prior_issues_asof_t0], type=pa.int32()
+                ),
+                "y": pa.array([lab.y], type=pa.int8()),
+                "qualifying_kinds": pa.array([lab.kinds], type=pa.int8()),
+                "n_qualifying": pa.array([lab.n_qualifying], type=pa.int32()),
+                "first_qualifying_ms": pa.array([lab.first_qualifying_ms], type=pa.int64()),
+            }
+        ),
+        issues_path,
+    )
+
+    def _run_case(name: str, extra_msgs: list[tuple[str, str, int]]) -> dict[str, object]:
+        d = tmp_path / name
+        d.mkdir(parents=True, exist_ok=True)
+        msgs = [("u_pre", "jira_comment", row.t0 - 1), *extra_msgs]
+        uids = [m[0] for m in msgs]
+        channels = [m[1] for m in msgs]
+        ts_list = [m[2] for m in msgs]
+        pq.write_table(
+            pa.table(
+                {
+                    "uid": pa.array(uids, type=pa.string()),
+                    "channel": pa.array(channels, type=pa.string()),
+                    "source_id": pa.array([f"10:{i}" for i in range(len(msgs))], type=pa.string()),
+                    "created_ms": pa.array(ts_list, type=pa.int64()),
+                    "author_hash": pa.array([f"a{i}" for i in range(len(msgs))], type=pa.string()),
+                    "issue_key": pa.array(
+                        ["HDFS-10" if ch == "jira_comment" else None for ch in channels],
+                        type=pa.string(),
+                    ),
+                }
+            ),
+            d / "texts.parquet",
+        )
+        email_links = [m for m in msgs if m[1] == "email"]
+        pq.write_table(
+            pa.table(
+                {
+                    "uid": pa.array([m[0] for m in email_links], type=pa.string()),
+                    "ticket_key": pa.array(["HDFS-10"] * len(email_links), type=pa.string()),
+                    "created_ms": pa.array([m[2] for m in email_links], type=pa.int64()),
+                }
+            ),
+            d / "links.parquet",
+        )
+        pq.write_table(
+            pa.table(
+                {
+                    "uid": pa.array(uids, type=pa.string()),
+                    "polarity": pa.array(
+                        [0.25 if i == 0 else -0.9 for i in range(len(msgs))], type=pa.float64()
+                    ),
+                    "pred_class": pa.array(
+                        ["positive" if i == 0 else "negative" for i in range(len(msgs))],
+                        type=pa.string(),
+                    ),
+                }
+            ),
+            d / "vader.parquet",
+        )
+        pq.write_table(
+            pa.table(
+                {
+                    "uid": pa.array(uids, type=pa.string()),
+                    "polarity": pa.array(
+                        [0.3 if i == 0 else -0.8 for i in range(len(msgs))], type=pa.float64()
+                    ),
+                    "pred_class": pa.array(
+                        ["positive" if i == 0 else "negative" for i in range(len(msgs))],
+                        type=pa.string(),
+                    ),
+                    "max_softmax_score": pa.array([0.85] * len(msgs), type=pa.float64()),
+                }
+            ),
+            d / "roberta.parquet",
+        )
+        out_pq = d / "features_t0.parquet"
+        build_features(
+            study_cfg,
+            issues_path=issues_path,
+            texts_path=d / "texts.parquet",
+            links_path=d / "links.parquet",
+            vader_path=d / "vader.parquet",
+            roberta_path=d / "roberta.parquet",
+            out_path=out_pq,
+            audit_out_path=d / "audit.json",
+        )
+        return pq.read_table(out_pq).to_pylist()[0]
+
+    base_row = _run_case("base", [])
+    fut_row = _run_case(
+        "future",
+        [("u_eq", "jira_comment", row.t0), ("u_fut_em", "email", row.t0 + DAY_MS)],
+    )
+    assert fut_row == base_row
+
+    pre_row = _run_case("pre", [("u_pre2", "email", row.t0 - 2)])
+    assert pre_row["n_comms_pre_t0"] == 2
+    assert pre_row[VADER_FEATURES[0]] != base_row[VADER_FEATURES[0]]
