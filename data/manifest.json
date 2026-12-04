@@ -1515,6 +1515,29 @@
       "sha256": "95b0c7c8ead07c1118c52bc8053b4d1f717e8ab73ae9491e3346796baee20d2e"
     },
     {
+      "bytes": 1073020,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-04T11:02:24Z",
+      "inputs": [
+        "926759fe35fef339738d12501b8bc72dbe45f9f16681ec33eeed62f65015257c",
+        "95b0c7c8ead07c1118c52bc8053b4d1f717e8ab73ae9491e3346796baee20d2e",
+        "99a3058c3931038d97ef68f82b6462c631114e9ab25b24b9ebd84e2f212fb864",
+        "ea88a8a38a0c28910dfafc5ca9b29998931e84fb5e8e106d2b07788cac65be72",
+        "84fb4499cf06f13275b28ad248f6fde72918c7d8380676b8dcee96a22f7df243"
+      ],
+      "kind": "processed_features_t0",
+      "path": "data/processed/features_t0.parquet",
+      "produced_by": {
+        "command": "sthm build features",
+        "git_commit": "197db84",
+        "git_dirty": true,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 11502,
+      "semantic_sha256": null,
+      "sha256": "0d72a8ad7f61dc9c79b78755bb0827055d6ae0f855be74ae2c2bcfe4d76f55cf"
+    },
+    {
       "bytes": 24586,
       "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
       "created_utc": "2026-12-02T09:03:34Z",
