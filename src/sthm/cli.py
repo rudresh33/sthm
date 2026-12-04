@@ -254,6 +254,7 @@ def _cmd_build_cohort(args: argparse.Namespace) -> int:
         raw_dir=raw_dir,
         root=root,
         manifest_path=manifest_path,
+        force_overwrite_test_labels=args.force_overwrite_test_labels,
     )
     eras = audit["era_row_counts"]
     train_prev = audit["train_only_stalled_prevalence"]
@@ -538,6 +539,123 @@ def _cmd_annotate_irr(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_study_train_val(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.modeling.train import run_train_val
+
+    if args.n_boot is not None and args.n_boot < 1:
+        print("Error: --n-boot must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    res = run_train_val(
+        cfg,
+        features_path=_resolve_path(args.features, root),
+        models_dir=_resolve_path(args.models_dir, root),
+        out_path=_resolve_path(args.out, root),
+        manifest_path=_resolve_path(args.manifest, root),
+        root=root,
+        n_boot=args.n_boot,
+    )
+    train_n = res["train_class_balance"]["n_train"]
+    val_n = res["validation_class_balance"]["n_val"]
+    parts = [
+        "STHM study train-val OK",
+        f"train={train_n}",
+        f"val={val_n}",
+        f"models={len(res['models'])}",
+    ]
+    for m_key in ("model_B__logreg", "model_C__logreg", "model_D__logreg"):
+        if m_key in res["models"]:
+            ap = res["models"][m_key]["val_metrics"]["average_precision"]
+            if isinstance(ap, float):
+                parts.append(f"{m_key}_ap={ap:.4f}")
+    print(" | ".join(parts))
+    return 0
+
+
+def _cmd_study_freeze(args: argparse.Namespace) -> int:
+    from sthm.modeling.study import StudyFreezeError, freeze_study
+
+    root = Path(args.root).resolve()
+    cfg_path = _resolve_path(args.config, root)
+    try:
+        res = freeze_study(
+            cfg_path,
+            root=root,
+            prereg_path=args.prereg,
+            replay_audit_path=args.replay_audit,
+            g2_audit_path=args.g2_audit,
+            apply=bool(args.apply),
+        )
+    except StudyFreezeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if res["applied"]:
+        print(
+            "STHM study freeze OK | "
+            f"status={res['status']} | "
+            f"config_sha256={res['frozen_config_sha256']}"
+        )
+        return 0
+
+    checks = res["checks"]
+    check_summary = ", ".join(f"{k}={v}" for k, v in sorted(checks.items()))
+    print(
+        f"STHM study freeze CHECK | ready={res['ready']} | status={res['status']} | {check_summary}"
+    )
+    for warn in res.get("warnings", []):
+        print(f"Warning: {warn}")
+    for blocker in res.get("blockers", []):
+        print(f"Blocker: {blocker}", file=sys.stderr)
+    return 0 if res["ready"] else 1
+
+
+def _cmd_study_unlock_test(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.modeling.study import TestUnlockError, unlock_test
+
+    if args.n_boot is not None and args.n_boot < 1:
+        print("Error: --n-boot must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    try:
+        res = unlock_test(
+            cfg,
+            features_path=_resolve_path(args.features, root),
+            labels_test_path=_resolve_path(args.labels_test, root),
+            val_results_path=_resolve_path(args.val_results, root),
+            models_dir=_resolve_path(args.models_dir, root),
+            out_path=_resolve_path(args.out, root),
+            receipt_path=_resolve_path(args.receipt, root),
+            manifest_path=_resolve_path(args.manifest, root),
+            root=root,
+            prereg_tag=args.prereg_tag,
+            n_boot=args.n_boot,
+        )
+    except TestUnlockError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    n_test = res["test_class_balance"]["n_test"]
+    parts = [
+        "STHM study unlock-test OK",
+        f"test={n_test}",
+        f"models={len(res['models'])}",
+    ]
+    for m_key in ("model_B__logreg", "model_C__logreg", "model_D__logreg"):
+        if m_key in res["models"]:
+            ap = res["models"][m_key]["test_metrics"]["average_precision"]
+            if isinstance(ap, float):
+                parts.append(f"{m_key}_ap={ap:.4f}")
+    print(" | ".join(parts))
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -678,6 +796,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to manifest JSON",
     )
     build_cohort.add_argument("--root", default=".", help="Repository root for relative paths")
+    build_cohort.add_argument(
+        "--force-overwrite-test-labels",
+        action="store_true",
+        help="Allow overwriting an already-registered data/processed/labels_test.parquet",
+    )
     build_cohort.set_defaults(func=_cmd_build_cohort)
 
     build_features = build_sub.add_parser("features", help="Build leakage-safe feature table")
@@ -861,10 +984,124 @@ def build_parser() -> argparse.ArgumentParser:
     study_run.add_argument("--config", required=True)
     study_run.set_defaults(func=_cmd_stub)
 
-    study_unlock = study_sub.add_parser("unlock-test", help="One-shot test split unlock")
-    study_unlock.add_argument("--prereg-tag", required=True)
-    study_unlock.add_argument("--config", required=True)
-    study_unlock.set_defaults(func=_cmd_stub)
+    study_train_val = study_sub.add_parser(
+        "train-val",
+        help="Train calibrated Model A/B/C/D on train and evaluate on validation",
+    )
+    study_train_val.add_argument("--config", required=True, help="Study config YAML path")
+    study_train_val.add_argument(
+        "--features",
+        default="data/processed/features_t0.parquet",
+        help="Input features_t0.parquet path",
+    )
+    study_train_val.add_argument(
+        "--models-dir",
+        default="artifacts/models",
+        help="Output directory for persisted fitted joblib models",
+    )
+    study_train_val.add_argument(
+        "--out",
+        default="artifacts/val_results.json",
+        help="Output validation results JSON path",
+    )
+    study_train_val.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    study_train_val.add_argument(
+        "--n-boot",
+        type=int,
+        default=None,
+        help="Optional override for paired bootstrap iterations (default from config)",
+    )
+    study_train_val.add_argument("--root", default=".", help="Repository root for relative paths")
+    study_train_val.set_defaults(func=_cmd_study_train_val)
+
+    study_freeze = study_sub.add_parser(
+        "freeze",
+        help="Check G1/G2/PREREG readiness and optionally freeze study config",
+    )
+    study_freeze.add_argument("--config", required=True, help="Study config YAML path")
+    study_freeze.add_argument(
+        "--prereg",
+        default=None,
+        help="Optional PREREG.md path (default: sibling of config.yaml)",
+    )
+    study_freeze.add_argument(
+        "--replay-audit",
+        default="artifacts/replay_audit.json",
+        help="Path to G1 replay_audit.json",
+    )
+    study_freeze.add_argument(
+        "--g2-audit",
+        default="artifacts/g2_train_audit.json",
+        help="Path to G2 g2_train_audit.json",
+    )
+    freeze_mode = study_freeze.add_mutually_exclusive_group()
+    freeze_mode.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Check freeze readiness without modifying config.yaml (default)",
+    )
+    freeze_mode.add_argument(
+        "--apply",
+        action="store_true",
+        help="Flip config.yaml status from draft to frozen if all checks pass",
+    )
+    study_freeze.add_argument("--root", default=".", help="Repository root for relative paths")
+    study_freeze.set_defaults(func=_cmd_study_freeze)
+
+    study_unlock = study_sub.add_parser("unlock-test", help="One-shot sealed test split evaluator")
+    study_unlock.add_argument("--config", required=True, help="Study config YAML path")
+    study_unlock.add_argument(
+        "--prereg-tag",
+        default=None,
+        help="Optional git prereg tag required to be an ancestor of HEAD",
+    )
+    study_unlock.add_argument(
+        "--features",
+        default="data/processed/features_t0.parquet",
+        help="Input features_t0.parquet path",
+    )
+    study_unlock.add_argument(
+        "--labels-test",
+        default="data/processed/labels_test.parquet",
+        help="Sealed labels_test.parquet path",
+    )
+    study_unlock.add_argument(
+        "--val-results",
+        default="artifacts/val_results.json",
+        help="Frozen validation results JSON path",
+    )
+    study_unlock.add_argument(
+        "--models-dir",
+        default="artifacts/models",
+        help="Directory holding frozen joblib models",
+    )
+    study_unlock.add_argument(
+        "--out",
+        default="artifacts/test_results.json",
+        help="Output sealed test results JSON path",
+    )
+    study_unlock.add_argument(
+        "--receipt",
+        default="artifacts/test_unlock_receipt.json",
+        help="Output permanent single-use lock receipt JSON path",
+    )
+    study_unlock.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    study_unlock.add_argument(
+        "--n-boot",
+        type=int,
+        default=None,
+        help="Optional override for paired bootstrap iterations (default from config)",
+    )
+    study_unlock.add_argument("--root", default=".", help="Repository root for relative paths")
+    study_unlock.set_defaults(func=_cmd_study_unlock_test)
 
     study_report = study_sub.add_parser("report", help="Generate static study report")
     study_report.add_argument("--config", required=True)

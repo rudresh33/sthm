@@ -98,6 +98,16 @@ class LandmarkCfg:
     verify_rate: float = 0.02
     c06_budget: float = 0.02
 
+    def __post_init__(self) -> None:
+        if self.w_days < 0:
+            raise ValueError(f"w_days must be >= 0, got {self.w_days}")
+        if self.h_days <= 0:
+            raise ValueError(f"h_days must be > 0, got {self.h_days}")
+        if self.embargo_ms < self.h_days * DAY_MS:
+            raise ValueError(
+                f"embargo_days must be >= H_days ({self.h_days}), got {self.embargo_ms / DAY_MS:g}"
+            )
+
     def t0(self, created: Ms) -> Ms:
         """Compute landmark timestamp t0 = created + W days."""
         return created + self.w_days * DAY_MS
@@ -161,6 +171,10 @@ class LandmarkCfg:
         train_end = split_raw.get("train_end")
         val_end = split_raw.get("val_end")
         embargo_days = int(split_raw.get("embargo_days", h_days))
+        if embargo_days < h_days:
+            raise ValueError(
+                f"split.embargo_days ({embargo_days}) must be >= landmark.H_days ({h_days})"
+            )
         val_start_ms = (
             date_to_utc_ms(str(train_end), end_of_day_exclusive=True)
             if isinstance(train_end, str) and train_end
@@ -766,15 +780,46 @@ def _input_sha256s(page_files: Sequence[Path], manifest_path: Path, root: Path) 
     return hashes
 
 
+def _check_test_labels_overwrite_guard(
+    root: Path,
+    manifest_path: Path,
+    labels_test_path: Path,
+    *,
+    force_overwrite_test_labels: bool,
+) -> None:
+    if force_overwrite_test_labels or not manifest_path.is_file():
+        return
+    resolved_root = root.resolve()
+    try:
+        rel_labels_test = labels_test_path.resolve().relative_to(resolved_root).as_posix()
+    except ValueError:
+        rel_labels_test = "data/processed/labels_test.parquet"
+    manifest = load_manifest(manifest_path)
+    for entry in manifest.get("entries", []):
+        if entry.get("path") == rel_labels_test or entry.get("kind") == "labels_test":
+            raise FileExistsError(
+                "Refusing to overwrite already-registered data/processed/labels_test.parquet; "
+                "pass force_overwrite_test_labels=True to override."
+            )
+
+
 def run_build_cohort(
     study_cfg: StudyConfig,
     *,
     raw_dir: Path,
     root: Path,
     manifest_path: Path,
+    force_overwrite_test_labels: bool = False,
 ) -> dict[str, Any]:
     """Build cohort Parquet outputs, ledger, G1 replay audit, and manifest entries."""
     lm_cfg = LandmarkCfg.from_study_config(study_cfg)
+    labels_test_path = root / "data" / "processed" / "labels_test.parquet"
+    _check_test_labels_overwrite_guard(
+        root,
+        manifest_path,
+        labels_test_path,
+        force_overwrite_test_labels=force_overwrite_test_labels,
+    )
     git_commit, _ = get_git_provenance(root)
     ledger = ExclusionLedger(config_sha256=study_cfg.config_sha256, git_commit=git_commit)
 
