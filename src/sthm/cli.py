@@ -421,6 +421,123 @@ def _cmd_score_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_features(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.features.build import build_features
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    summary = build_features(
+        cfg,
+        issues_path=_resolve_path(args.issues, root),
+        texts_path=_resolve_path(args.texts, root),
+        links_path=_resolve_path(args.links, root),
+        vader_path=_resolve_path(args.vader, root),
+        roberta_path=_resolve_path(args.roberta, root),
+        out_path=_resolve_path(args.out, root),
+        audit_out_path=_resolve_path(args.audit_out, root),
+        manifest_path=_resolve_path(args.manifest, root),
+        root=root,
+        batch_size=args.batch_size,
+    )
+    audit = summary["audit"]
+    eras = audit["non_label_era_row_counts"]
+    train_prev = audit["train_stalled_prevalence"]
+    prev_str = f"{train_prev:.4f}" if isinstance(train_prev, float) else "n/a"
+    print(
+        "STHM build features OK | "
+        f"rows={summary['rows']} | "
+        f"cols={summary['columns']} | "
+        f"train={eras['train']} val={eras['val']} test={eras['test']} embargo={eras['embargo']} | "
+        f"train_stalled_prev={prev_str}"
+    )
+    return 0
+
+
+def _cmd_annotate_sample(args: argparse.Namespace) -> int:
+    from sthm.annotate.sample import sample_annotation_sheets
+    from sthm.config import load_config
+
+    if args.batch_size < 1:
+        print("Error: --batch-size must be >= 1.", file=sys.stderr)
+        return 2
+    if args.max_chars < 1:
+        print("Error: --max-chars must be >= 1.", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    summary = sample_annotation_sheets(
+        cfg,
+        issues_path=_resolve_path(args.issues, root),
+        texts_path=_resolve_path(args.texts, root),
+        links_path=_resolve_path(args.links, root),
+        vader_path=_resolve_path(args.vader, root),
+        roberta_path=_resolve_path(args.roberta, root),
+        out_dir=_resolve_path(args.out_dir, root),
+        n_total=args.n_total,
+        n_double=args.n_double,
+        n_calibration=args.n_calibration,
+        seed=args.seed,
+        max_chars=args.max_chars,
+        batch_size=args.batch_size,
+        root=root,
+    )
+    print(
+        "STHM annotate sample OK | "
+        f"frame={summary['eligible_frame_size']} | "
+        f"main={summary['n_total']} | "
+        f"double={summary['n_double']} | "
+        f"calibration={summary['n_calibration']} | "
+        f"seed={summary['seed']}"
+    )
+    return 0
+
+
+def _cmd_annotate_irr(args: argparse.Namespace) -> int:
+    from sthm.annotate.irr import evaluate_irr
+    from sthm.config import load_config
+    from sthm.manifest import get_git_provenance
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    git_commit, _ = get_git_provenance(root)
+    report = evaluate_irr(
+        annotator_a_path=_resolve_path(args.annotator_a, root),
+        annotator_b_path=_resolve_path(args.annotator_b, root),
+        out_path=_resolve_path(args.out, root),
+        gold_path=_resolve_path(args.gold, root) if args.gold is not None else None,
+        key_path=_resolve_path(args.key, root) if args.key is not None else None,
+        vader_path=_resolve_path(args.vader, root) if args.vader is not None else None,
+        roberta_path=_resolve_path(args.roberta, root) if args.roberta is not None else None,
+        config_sha256=cfg.config_sha256,
+        git_commit=git_commit,
+    )
+    irr = report["human_irr"]
+
+    def _fmt(val: float | None) -> str:
+        return f"{val:.4f}" if isinstance(val, float) else "n/a"
+
+    parts = [
+        "STHM annotate irr OK",
+        f"n_double={report['n_double']}",
+        f"agree={_fmt(irr['exact_agreement'])}",
+        f"kappa={_fmt(irr['cohen_kappa'])}",
+        f"alpha_nom={_fmt(irr['krippendorff_alpha_nominal'])}",
+        f"alpha_ord={_fmt(irr['krippendorff_alpha_ordinal'])}",
+    ]
+    if report["vader_vs_human"] is not None:
+        parts.append(f"vader_f1={report['vader_vs_human']['unweighted']['macro_f1']:.4f}")
+    if report["roberta_vs_human"] is not None:
+        parts.append(f"roberta_f1={report['roberta_vs_human']['unweighted']['macro_f1']:.4f}")
+    print(" | ".join(parts))
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -563,9 +680,56 @@ def build_parser() -> argparse.ArgumentParser:
     build_cohort.add_argument("--root", default=".", help="Repository root for relative paths")
     build_cohort.set_defaults(func=_cmd_build_cohort)
 
-    build_features = build_sub.add_parser("features", help="Build features dataset")
+    build_features = build_sub.add_parser("features", help="Build leakage-safe feature table")
     build_features.add_argument("--config", required=True, help="Study config YAML path")
-    build_features.set_defaults(func=_cmd_stub)
+    build_features.add_argument(
+        "--issues",
+        default="data/interim/issues_t0.parquet",
+        help="Input cohort issues_t0.parquet path",
+    )
+    build_features.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input unified texts.parquet path",
+    )
+    build_features.add_argument(
+        "--links",
+        default="data/interim/links.parquet",
+        help="Input email-to-ticket links.parquet path",
+    )
+    build_features.add_argument(
+        "--vader",
+        default="data/interim/scores_vader.parquet",
+        help="Input scores_vader.parquet path",
+    )
+    build_features.add_argument(
+        "--roberta",
+        default="data/interim/scores_roberta.parquet",
+        help="Input scores_roberta.parquet path",
+    )
+    build_features.add_argument(
+        "--out",
+        default="data/processed/features_t0.parquet",
+        help="Output features_t0.parquet path",
+    )
+    build_features.add_argument(
+        "--audit-out",
+        default="artifacts/g2_train_audit.json",
+        help="Output train-only G2 audit JSON path",
+    )
+    build_features.add_argument(
+        "--batch-size",
+        type=int,
+        default=10_000,
+        help="Streaming parquet batch size (default 10000)",
+    )
+    build_features.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    build_features.add_argument("--root", default=".", help="Repository root for relative paths")
+    build_features.set_defaults(func=_cmd_build_features)
 
     # 5. nlp
     nlp_p = subparsers.add_parser("nlp", help="Export, score, or ingest transformer NLP outputs")
@@ -580,9 +744,112 @@ def build_parser() -> argparse.ArgumentParser:
     nlp_ingest.set_defaults(func=_cmd_stub)
 
     # 6. annotate
-    ann_p = subparsers.add_parser("annotate", help="Human annotation sampling and kappa tooling")
+    ann_p = subparsers.add_parser("annotate", help="Human annotation sampling and IRR tooling")
     ann_sub = ann_p.add_subparsers(dest="subverb", required=True)
-    for target in ("sample", "import", "kappa", "links"):
+
+    ann_sample = ann_sub.add_parser(
+        "sample",
+        help="Draw stratified blinded human annotation worksheets",
+    )
+    ann_sample.add_argument("--config", required=True, help="Study config YAML path")
+    ann_sample.add_argument(
+        "--issues",
+        default="data/interim/issues_t0.parquet",
+        help="Input cohort issues_t0.parquet path",
+    )
+    ann_sample.add_argument(
+        "--texts",
+        default="data/interim/texts.parquet",
+        help="Input unified texts.parquet path",
+    )
+    ann_sample.add_argument(
+        "--links",
+        default="data/interim/links.parquet",
+        help="Input email-to-ticket links.parquet path",
+    )
+    ann_sample.add_argument(
+        "--vader",
+        default="data/interim/scores_vader.parquet",
+        help="Input scores_vader.parquet path",
+    )
+    ann_sample.add_argument(
+        "--roberta",
+        default="data/interim/scores_roberta.parquet",
+        help="Input scores_roberta.parquet path",
+    )
+    ann_sample.add_argument(
+        "--out-dir",
+        default="data/annotation",
+        help="Output directory for blinded worksheets and sample key",
+    )
+    ann_sample.add_argument("--n-total", type=int, default=None, help="Total main sample size")
+    ann_sample.add_argument("--n-double", type=int, default=None, help="Double-annotated count")
+    ann_sample.add_argument(
+        "--n-calibration",
+        type=int,
+        default=None,
+        help="Disjoint calibration sample size",
+    )
+    ann_sample.add_argument("--seed", type=int, default=None, help="Deterministic RNG seed")
+    ann_sample.add_argument(
+        "--max-chars",
+        type=int,
+        default=2000,
+        help="Word-boundary truncation limit matching scored text (default 2000)",
+    )
+    ann_sample.add_argument(
+        "--batch-size",
+        type=int,
+        default=10_000,
+        help="Streaming parquet batch size (default 10000)",
+    )
+    ann_sample.add_argument("--root", default=".", help="Repository root for relative paths")
+    ann_sample.set_defaults(func=_cmd_annotate_sample)
+
+    ann_irr = ann_sub.add_parser(
+        "irr",
+        help="Compute human IRR (Krippendorff alpha, Cohen kappa) and model macro-F1",
+    )
+    ann_irr.add_argument("--config", required=True, help="Study config YAML path")
+    ann_irr.add_argument(
+        "--annotator-a",
+        required=True,
+        help="Annotator A CSV or JSONL worksheet path",
+    )
+    ann_irr.add_argument(
+        "--annotator-b",
+        required=True,
+        help="Annotator B CSV or JSONL worksheet path",
+    )
+    ann_irr.add_argument(
+        "--gold",
+        default=None,
+        help="Optional adjudicated gold CSV or JSONL path",
+    )
+    ann_irr.add_argument(
+        "--key",
+        default=None,
+        help="Optional sample_key.jsonl path with scorer predictions and strata",
+    )
+    ann_irr.add_argument(
+        "--vader",
+        default=None,
+        help="Optional scores_vader.parquet path",
+    )
+    ann_irr.add_argument(
+        "--roberta",
+        default=None,
+        help="Optional scores_roberta.parquet path",
+    )
+    ann_irr.add_argument(
+        "--out",
+        default="artifacts/irr_report.json",
+        help="Output IRR JSON report path",
+    )
+    ann_irr.add_argument("--root", default=".", help="Repository root for relative paths")
+    ann_irr.set_defaults(func=_cmd_annotate_irr)
+
+    for target in ("import", "kappa", "links"):
         p = ann_sub.add_parser(target, help=f"Annotation {target} command")
         p.set_defaults(func=_cmd_stub)
 
