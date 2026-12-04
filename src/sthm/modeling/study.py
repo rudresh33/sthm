@@ -18,7 +18,11 @@ from sthm.config import StudyConfig, configure_thread_limits, load_config, valid
 from sthm.manifest import get_git_provenance, load_manifest, register_file, sha256_file
 from sthm.modeling.eval import compute_binary_metrics
 from sthm.modeling.split import extract_split_policy, validate_chronological_split
-from sthm.modeling.train import _compare_pair_across_learners, _extract_modeling_settings
+from sthm.modeling.train import (
+    _compare_pair_across_learners,
+    _extract_modeling_settings,
+    compute_config_params_sha256,
+)
 from sthm.scoring.common import atomic_replace, resolve_input_sha256
 
 _STATUS_DRAFT_RE = re.compile(r"(?m)^(status:\s*)draft(\s*(?:#.*)?)$")
@@ -249,6 +253,13 @@ def _resolve_saved_model_path(
     raise TestUnlockError(f"Missing frozen model artifact: {model_path_str}")
 
 
+def _repo_rel_or_name(path: Path, root: Path) -> str:
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
 def unlock_test(
     study_cfg: StudyConfig,
     *,
@@ -308,15 +319,23 @@ def unlock_test(
 
     if not manifest_file.is_file():
         raise TestUnlockError(f"Manifest file not found: {manifest_file}")
+    manifest = load_manifest(manifest_file)
+    rel_out = _repo_rel_or_name(out_file, resolved_root)
+    rel_receipt = _repo_rel_or_name(receipt_file, resolved_root)
+    for entry in manifest.get("entries", []):
+        if entry.get("kind") in {"test_results", "test_unlock_receipt"} or entry.get("path") in {
+            rel_out,
+            rel_receipt,
+        }:
+            raise TestUnlockError(
+                "Refusing unlock-test: manifest already records a sealed test unlock entry "
+                "(single-use sealed test lock)."
+            )
+
     if not labels_test_file.is_file():
         raise TestUnlockError(f"Sealed labels file not found: {labels_test_file}")
 
-    try:
-        rel_labels = labels_test_file.resolve().relative_to(resolved_root).as_posix()
-    except ValueError:
-        rel_labels = labels_test_file.name
-
-    manifest = load_manifest(manifest_file)
+    rel_labels = _repo_rel_or_name(labels_test_file, resolved_root)
     label_entries = [
         entry for entry in manifest.get("entries", []) if entry.get("path") == rel_labels
     ]
@@ -334,11 +353,29 @@ def unlock_test(
 
     if not val_results_file.is_file():
         raise TestUnlockError(f"Validation results file not found: {val_results_file}")
+    rel_val = _repo_rel_or_name(val_results_file, resolved_root)
+    val_entries = [entry for entry in manifest.get("entries", []) if entry.get("path") == rel_val]
+    if not val_entries:
+        raise TestUnlockError(
+            f"Validation results path {rel_val!r} is not registered in {manifest_file}"
+        )
+    expected_val_sha = str(val_entries[0].get("sha256", ""))
+    actual_val_sha = sha256_file(val_results_file)
+    if actual_val_sha != expected_val_sha:
+        raise TestUnlockError(
+            f"SHA-256 mismatch for {rel_val}: expected {expected_val_sha}, got {actual_val_sha}"
+        )
+
     val_results = json.loads(val_results_file.read_text(encoding="utf-8"))
     if val_results.get("study_id") != study_cfg.study_id:
         raise TestUnlockError(
             f"val_results.json study_id ({val_results.get('study_id')!r}) "
             f"does not match config ({study_cfg.study_id!r})"
+        )
+    expected_params_sha = compute_config_params_sha256(study_cfg)
+    if val_results.get("config_params_sha256") != expected_params_sha:
+        raise TestUnlockError(
+            "val_results.json config_params_sha256 does not match current study config parameters"
         )
 
     if not features_file.is_file():

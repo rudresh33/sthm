@@ -23,8 +23,10 @@ from sthm.modeling import (
     StudyFreezeError,
     TestUnlockError,
     apply_holm_correction,
+    build_temporal_cv_splits,
     compute_binary_metrics,
     compute_calibration_slope_intercept,
+    compute_config_params_sha256,
     compute_ece,
     freeze_study,
     paired_bootstrap_compare,
@@ -607,12 +609,15 @@ def test_train_val_end_to_end_cli_and_manifest(
         for lrn in ("logreg", "hist_gbm")
     }
     assert set(val_res["models"].keys()) == expected_keys
+    assert val_res["cv_fallback_tier"] == "embargoed"
+    assert len(str(val_res["config_params_sha256"])) == 64
     assert set(val_res["baselines"].keys()) == {"baseline_no_skill", "baseline_heuristic"}
     assert "model_C_vs_model_B" in val_res["comparisons"]
     assert "model_D_vs_model_B" in val_res["comparisons"]
     assert "precision_check" in val_res["comparisons"]["model_C_vs_model_B"]
 
     for entry in val_res["models"].values():
+        assert entry["cv_fallback_tier"] == "embargoed"
         assert (tmp_path / entry["model_path"]).is_file()
         assert 0.0 <= float(entry["val_metrics"]["average_precision"]) <= 1.0
         assert 0.0 <= float(entry["val_metrics"]["ece"]) <= 1.0
@@ -800,4 +805,153 @@ def test_freeze_and_single_use_unlock_test_guardrails(
             receipt_path=receipt_path,
             manifest_path=paths["manifest"],
             root=tmp_path,
+        )
+
+
+def test_cv_fallback_tiers_and_config_params_hash(tmp_path: Path) -> None:
+    y_30 = np.array([0, 1] * 15, dtype=np.int64)
+    t0_wide = np.arange(30, dtype=np.int64) * 20 * DAY_MS
+    folds_emb, tier_emb = build_temporal_cv_splits(
+        t0_wide, y_30, n_splits=3, embargo_ms=90 * DAY_MS
+    )
+    assert tier_emb == "embargoed"
+    assert len(folds_emb) >= 2
+
+    t0_short = np.arange(30, dtype=np.int64) * DAY_MS
+    folds_non, tier_non = build_temporal_cv_splits(
+        t0_short, y_30, n_splits=3, embargo_ms=90 * DAY_MS
+    )
+    assert tier_non == "non_embargoed_fallback"
+    assert len(folds_non) >= 2
+
+    y_6 = np.array([0, 0, 1, 0, 1, 1], dtype=np.int64)
+    t0_6 = np.arange(6, dtype=np.int64) * DAY_MS
+    folds_single, tier_single = build_temporal_cv_splits(
+        t0_6, y_6, n_splits=3, embargo_ms=90 * DAY_MS
+    )
+    assert tier_single == "single_split_fallback"
+    assert len(folds_single) == 1
+
+    cfg_draft = load_config(_write_study_config(tmp_path / "d", status="draft"))
+    cfg_frozen = load_config(_write_study_config(tmp_path / "f", status="frozen"))
+    assert cfg_draft.config_sha256 != cfg_frozen.config_sha256
+    assert compute_config_params_sha256(cfg_draft) == compute_config_params_sha256(cfg_frozen)
+
+
+def test_hardened_study_lock_config_params_val_sha_and_post_unlock_guard(tmp_path: Path) -> None:
+    cfg_path = _write_study_config(tmp_path, status="frozen")
+    paths = _build_synthetic_features_and_labels(tmp_path)
+    cfg_frozen = load_config(cfg_path)
+
+    val_path = tmp_path / "artifacts" / "val_results.json"
+    models_dir = tmp_path / "artifacts" / "models"
+    out_path = tmp_path / "artifacts" / "test_results.json"
+    receipt_path = tmp_path / "artifacts" / "test_unlock_receipt.json"
+
+    # prereg-v1 freeze before train-val must work cleanly
+    val_res = run_train_val(
+        cfg_frozen,
+        features_path=paths["features"],
+        models_dir=models_dir,
+        out_path=val_path,
+        manifest_path=paths["manifest"],
+        root=tmp_path,
+        model_names=("model_B", "model_C"),
+        n_boot=50,
+    )
+    assert val_res["config_params_sha256"] == compute_config_params_sha256(cfg_frozen)
+
+    # 1. Config parameter tamper while staying status: frozen -> TestUnlockError
+    tampered_cfg_text = cfg_path.read_text(encoding="utf-8").replace(
+        "seed: 20261202", "seed: 9999999"
+    )
+    tampered_cfg_path = tmp_path / "studies" / "synth" / "config_tampered.yaml"
+    tampered_cfg_path.write_text(tampered_cfg_text, encoding="utf-8", newline="\n")
+    cfg_tampered = load_config(tampered_cfg_path)
+    with pytest.raises(TestUnlockError, match="config_params_sha256"):
+        unlock_test(
+            cfg_tampered,
+            features_path=paths["features"],
+            labels_test_path=paths["labels_test"],
+            val_results_path=val_path,
+            models_dir=models_dir,
+            out_path=out_path,
+            receipt_path=receipt_path,
+            manifest_path=paths["manifest"],
+            root=tmp_path,
+            n_boot=50,
+        )
+
+    # 2. Tamper val_results.json after manifest registration -> TestUnlockError
+    orig_val_bytes = val_path.read_bytes()
+    val_path.write_bytes(orig_val_bytes + b" ")
+    with pytest.raises(TestUnlockError, match="SHA-256 mismatch"):
+        unlock_test(
+            cfg_frozen,
+            features_path=paths["features"],
+            labels_test_path=paths["labels_test"],
+            val_results_path=val_path,
+            models_dir=models_dir,
+            out_path=out_path,
+            receipt_path=receipt_path,
+            manifest_path=paths["manifest"],
+            root=tmp_path,
+            n_boot=50,
+        )
+
+    # 3. Restore val_results.json and execute unlock_test once
+    val_path.write_bytes(orig_val_bytes)
+    test_res = unlock_test(
+        cfg_frozen,
+        features_path=paths["features"],
+        labels_test_path=paths["labels_test"],
+        val_results_path=val_path,
+        models_dir=models_dir,
+        out_path=out_path,
+        receipt_path=receipt_path,
+        manifest_path=paths["manifest"],
+        root=tmp_path,
+        n_boot=50,
+    )
+    assert test_res["test_class_balance"]["n_test"] == 40
+
+    # 4. Post-unlock train-val guard refuses while receipt exists
+    with pytest.raises(RuntimeError, match="Refusing train-val"):
+        run_train_val(
+            cfg_frozen,
+            features_path=paths["features"],
+            models_dir=models_dir,
+            out_path=val_path,
+            manifest_path=paths["manifest"],
+            root=tmp_path,
+            model_names=("model_B", "model_C"),
+            n_boot=50,
+        )
+
+    # 5. Deleting local test_results and receipt still blocks unlock and train-val via manifest
+    out_path.unlink()
+    receipt_path.unlink()
+    with pytest.raises(TestUnlockError, match="manifest already records"):
+        unlock_test(
+            cfg_frozen,
+            features_path=paths["features"],
+            labels_test_path=paths["labels_test"],
+            val_results_path=val_path,
+            models_dir=models_dir,
+            out_path=out_path,
+            receipt_path=receipt_path,
+            manifest_path=paths["manifest"],
+            root=tmp_path,
+            n_boot=50,
+        )
+    with pytest.raises(RuntimeError, match="manifest already records"):
+        run_train_val(
+            cfg_frozen,
+            features_path=paths["features"],
+            models_dir=models_dir,
+            out_path=val_path,
+            manifest_path=paths["manifest"],
+            root=tmp_path,
+            model_names=("model_B", "model_C"),
+            n_boot=50,
         )

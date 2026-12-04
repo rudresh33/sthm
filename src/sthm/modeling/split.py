@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -12,6 +12,7 @@ import pandas as pd
 from sthm.config import StudyConfig
 from sthm.landmark.replay import DAY_MS, date_to_utc_ms
 
+CVFallbackTier = Literal["embargoed", "non_embargoed_fallback", "single_split_fallback"]
 VALID_SPLIT_ERAS: frozenset[str] = frozenset({"train", "val", "test", "embargo"})
 SEALED_TEST_LABEL_COLUMNS: tuple[str, ...] = (
     "y",
@@ -315,8 +316,8 @@ def build_temporal_cv_splits(
     *,
     n_splits: int = 3,
     embargo_ms: int = 0,
-) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Construct expanding train-internal temporal CV folds strictly within train rows."""
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], CVFallbackTier]:
+    """Construct train-internal temporal CV folds and report which embargo tier applied."""
     from sklearn.model_selection import TimeSeriesSplit
 
     n = int(len(y_train))
@@ -355,7 +356,7 @@ def build_temporal_cv_splits(
             ):
                 embargoed.append((tr_emb, va))
         if len(embargoed) >= 2:
-            return embargoed
+            return embargoed, "embargoed"
 
     if raw_folds:
         strict_time = [
@@ -369,7 +370,7 @@ def build_temporal_cv_splits(
             if tr.size > 0 and np.unique(y_train[tr]).size == 2 and np.unique(y_train[va]).size == 2
         ]
         if len(valid_strict) >= 2:
-            return valid_strict
+            return valid_strict, "non_embargoed_fallback"
 
         valid_chron = [
             (tr, va)
@@ -380,7 +381,7 @@ def build_temporal_cv_splits(
             and np.unique(y_train[va]).size == 2
         ]
         if len(valid_chron) >= 2:
-            return valid_chron
+            return valid_chron, "non_embargoed_fallback"
 
     # Fallback for compact synthetic train sets: single chronological split preserving both classes.
     target = max(1, min(n - 1, int(round(0.7 * n))))
@@ -392,6 +393,6 @@ def build_temporal_cv_splits(
             tr = np.arange(0, cut, dtype=np.int64)
             va = np.arange(cut, n, dtype=np.int64)
             if np.unique(y_train[tr]).size == 2 and np.unique(y_train[va]).size == 2:
-                return [(tr, va)]
+                return [(tr, va)], "single_split_fallback"
 
     raise ValueError("Unable to form a valid chronological CV fold with both classes in y_train")

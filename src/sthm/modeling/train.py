@@ -14,7 +14,12 @@ import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin
 
 from sthm import __version__
-from sthm.config import FORBIDDEN_JIRA_FIELDS, StudyConfig, configure_thread_limits
+from sthm.config import (
+    FORBIDDEN_JIRA_FIELDS,
+    StudyConfig,
+    compute_config_sha256,
+    configure_thread_limits,
+)
 from sthm.features import (
     ALL_FEATURE_COLUMNS,
     COMMS_VOLUME_FEATURES,
@@ -25,7 +30,7 @@ from sthm.features import (
     STRUCTURAL_FEATURES,
     VADER_FEATURES,
 )
-from sthm.manifest import get_git_provenance, register_file, sha256_file
+from sthm.manifest import get_git_provenance, load_manifest, register_file, sha256_file
 from sthm.modeling.eval import (
     apply_holm_correction,
     compute_binary_metrics,
@@ -493,6 +498,41 @@ def _compare_pair_across_learners(
     }
 
 
+def compute_config_params_sha256(study_cfg: StudyConfig) -> str:
+    """Compute SHA-256 over study config parameters excluding top-level status."""
+    params_raw = {k: v for k, v in study_cfg.raw.items() if k != "status"}
+    return compute_config_sha256(params_raw)
+
+
+def _check_not_post_unlock(
+    *,
+    out_file: Path,
+    manifest_file: Path | None,
+    resolved_root: Path,
+    receipt_path: Path | str | None = None,
+) -> None:
+    receipt_candidates = (
+        (Path(receipt_path),)
+        if receipt_path is not None
+        else (
+            resolved_root / "artifacts" / "test_unlock_receipt.json",
+            out_file.parent / "test_unlock_receipt.json",
+        )
+    )
+    for cand in receipt_candidates:
+        if cand.exists():
+            raise RuntimeError(
+                f"Refusing train-val: sealed test unlock receipt already exists at {cand}."
+            )
+    if manifest_file is not None and manifest_file.is_file():
+        manifest = load_manifest(manifest_file)
+        for entry in manifest.get("entries", []):
+            if entry.get("kind") in {"test_results", "test_unlock_receipt"}:
+                raise RuntimeError(
+                    "Refusing train-val: manifest already records a sealed test unlock."
+                )
+
+
 def run_train_val(
     study_cfg: StudyConfig,
     *,
@@ -503,6 +543,7 @@ def run_train_val(
     root: Path | str | None = None,
     model_names: Sequence[str] | None = None,
     n_boot: int | None = None,
+    receipt_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Train calibrated ablation models strictly on train and evaluate on validation."""
     configure_thread_limits(study_cfg.n_jobs)
@@ -533,6 +574,12 @@ def run_train_val(
         if manifest_file is not None
         else (Path(root).resolve() if root is not None else Path.cwd().resolve())
     )
+    _check_not_post_unlock(
+        out_file=out_file,
+        manifest_file=manifest_file,
+        resolved_root=resolved_root,
+        receipt_path=receipt_path,
+    )
 
     # Read strictly features_t0.parquet; labels_test.parquet is never opened here.
     df = pq.read_table(features_file).to_pandas()
@@ -556,7 +603,7 @@ def run_train_val(
     y_val = val_df["y"].to_numpy(dtype=np.int64)
     t0_train = train_df["t0_ms"].to_numpy(dtype=np.int64)
 
-    temporal_splits = build_temporal_cv_splits(
+    temporal_splits, cv_fallback_tier = build_temporal_cv_splits(
         t0_train,
         y_train,
         n_splits=3,
@@ -669,6 +716,7 @@ def run_train_val(
                 "train_cv_ap": fit_res["train_cv_ap"],
                 "cv_candidates": fit_res["cv_candidates"],
                 "calibration_method": "sigmoid",
+                "cv_fallback_tier": cv_fallback_tier,
                 "n_calibration_folds": fit_res["n_calibration_folds"],
                 "model_path": _safe_rel_path(model_path, resolved_root),
                 "model_sha256": sha256_file(model_path),
@@ -707,6 +755,8 @@ def run_train_val(
         "schema_version": 1,
         "study_id": study_cfg.study_id,
         "config_sha256": study_cfg.config_sha256,
+        "config_params_sha256": compute_config_params_sha256(study_cfg),
+        "cv_fallback_tier": cv_fallback_tier,
         "sthm_version": __version__,
         "git_commit": git_commit,
         "seed": study_cfg.seed,

@@ -13,14 +13,21 @@ from sthm.modeling.eval import (
 )
 from sthm.modeling.split import (
     ChronologicalSplit,
+    CVFallbackTier,
     build_temporal_cv_splits,
     extract_split_policy,
     validate_chronological_split,
 )
 from sthm.modeling.study import StudyFreezeError, TestUnlockError, freeze_study, unlock_test
-from sthm.modeling.train import DEFAULT_MODEL_NAMES, MODEL_FEATURE_SPECS, run_train_val
+from sthm.modeling.train import (
+    DEFAULT_MODEL_NAMES,
+    MODEL_FEATURE_SPECS,
+    compute_config_params_sha256,
+    run_train_val,
+)
 
 __all__ = [
+    "CVFallbackTier",
     "ChronologicalSplit",
     "DEFAULT_MODEL_NAMES",
     "MODEL_FEATURE_SPECS",
@@ -30,6 +37,7 @@ __all__ = [
     "build_temporal_cv_splits",
     "compute_binary_metrics",
     "compute_calibration_slope_intercept",
+    "compute_config_params_sha256",
     "compute_ece",
     "extract_split_policy",
     "freeze_study",
