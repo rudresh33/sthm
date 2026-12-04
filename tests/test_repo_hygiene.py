@@ -8,7 +8,18 @@ import subprocess
 from pathlib import Path
 
 RAW_EXTENSIONS = {".mbox", ".eml", ".parquet", ".gz"}
-BINARY_EXTENSIONS = {".mbox", ".eml", ".parquet", ".gz", ".png", ".jpg", ".jpeg", ".ico", ".pyc"}
+BINARY_EXTENSIONS = {
+    ".mbox",
+    ".eml",
+    ".parquet",
+    ".gz",
+    ".joblib",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".ico",
+    ".pyc",
+}
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
 BANNED_CAUSAL_RE = re.compile(
     r"\b(?:causes|caused|causing|drives|driven\s+by|leads\s+to|led\s+to|impact\s+of|effect\s+of)\b",

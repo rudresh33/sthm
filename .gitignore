@@ -25,3 +25,7 @@ notebooks/.ipynb_checkpoints/
 .vscode/
 .idea/
 *.tmp
+
+# Local fitted model artifacts (registered in data/manifest.json)
+artifacts/models/
+*.joblib
