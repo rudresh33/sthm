@@ -1,0 +1,673 @@
+"""Offline tests for blinded annotation sampling and exact IRR evaluation."""
+
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from sthm.annotate import (
+    BLINDED_WORKSHEET_COLUMNS,
+    compute_cohen_kappa,
+    compute_confusion_matrix,
+    compute_exact_agreement,
+    compute_krippendorff_alpha,
+    evaluate_irr,
+    sample_annotation_sheets,
+)
+from sthm.cli import main
+from sthm.config import load_config
+from sthm.scoring.common import truncate_scored_text
+
+T0_TRAIN = 1_600_000_000_000  # 2020-09-13
+T0_VAL = 1_665_000_000_000  # 2022-10-05
+T0_TEST = 1_715_000_000_000  # 2024-05-06
+
+
+def _write_test_config(tmp_path: Path) -> Path:
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "status: draft",
+                "study_id: annotate-test",
+                'snapshot_utc: "2026-12-03T00:00:00Z"',
+                "seed: 20261202",
+                "n_jobs: 2",
+                "sources:",
+                "  jira:",
+                '    base_url: "https://issues.example.org/jira"',
+                "    projects: [HADOOP, HDFS]",
+                '    created_from: "2017-01-01"',
+                '    created_to: "2025-12-31"',
+                "    request_interval_s: 0.0",
+                '    user_agent: "sthm-test/0.1.0 (mailto:test@example.org)"',
+                "validation:",
+                "  sentiment:",
+                "    n_total: 12",
+                "    n_double: 8",
+                "    n_calibration: 6",
+                "    eras: [train, val]",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return cfg_path
+
+
+def _write_sampling_fixture(tmp_path: Path) -> dict[str, Path]:
+    interim_dir = tmp_path / "data" / "interim"
+    interim_dir.mkdir(parents=True, exist_ok=True)
+
+    issues_schema = pa.schema(
+        [
+            ("iid", pa.int64()),
+            ("key_t0", pa.string()),
+            ("created_ms", pa.int64()),
+            ("t0_ms", pa.int64()),
+            ("split_era", pa.string()),
+        ]
+    )
+    issues_rows = [
+        {
+            "iid": 1,
+            "key_t0": "HADOOP-1",
+            "created_ms": T0_TRAIN - 10**9,
+            "t0_ms": T0_TRAIN,
+            "split_era": "train",
+        },
+        {
+            "iid": 2,
+            "key_t0": "HDFS-2",
+            "created_ms": T0_VAL - 10**9,
+            "t0_ms": T0_VAL,
+            "split_era": "val",
+        },
+        {
+            "iid": 3,
+            "key_t0": "HADOOP-3",
+            "created_ms": T0_TEST - 10**9,
+            "t0_ms": T0_TEST,
+            "split_era": "test",
+        },
+    ]
+    pq.write_table(
+        pa.table(
+            {f.name: [r[f.name] for r in issues_rows] for f in issues_schema}, schema=issues_schema
+        ),
+        interim_dir / "issues_t0.parquet",
+    )
+
+    texts_rows: list[dict[str, Any]] = []
+    links_rows: list[dict[str, Any]] = []
+    vader_rows: list[dict[str, Any]] = []
+    roberta_rows: list[dict[str, Any]] = []
+
+    long_body = ("synthetic hadoop status note " * 95).strip() + " tail_marker_outside_limit"
+    assert len(long_body) > 2000
+
+    classes = ("negative", "neutral", "positive")
+    idx = 0
+    for channel in ("jira_comment", "email"):
+        for cls in classes:
+            for rep in range(5):
+                idx += 1
+                uid = f"uid_{channel}_{cls}_{rep}"
+                is_val = rep % 2 == 1
+                base_t0 = T0_VAL if is_val else T0_TRAIN
+                # Spread across years 2020 and 2022
+                ts = base_t0 - (rep + 1) * 86_400_000
+                text_body = long_body if idx == 1 else f"SECRET_CORPUS_TEXT_{uid}_word1 word2"
+                texts_rows.append(
+                    {
+                        "uid": uid,
+                        "channel": channel,
+                        "source_id": f"{'2' if is_val else '1'}:{idx}"
+                        if channel == "jira_comment"
+                        else f"<{uid}@example.org>",
+                        "created_ms": ts,
+                        "author_hash": f"auth_{idx % 4}",
+                        "issue_key": ("HDFS-2" if is_val else "HADOOP-1")
+                        if channel == "jira_comment"
+                        else None,
+                        "cleaned_text": text_body,
+                        "n_chars": len(text_body),
+                        "list_name": "common-dev_example.org" if channel == "email" else None,
+                    }
+                )
+                if channel == "email":
+                    links_rows.append(
+                        {
+                            "uid": uid,
+                            "ticket_key": "HDFS-2" if is_val else "HADOOP-1",
+                            "link_type": "subject_key",
+                            "created_ms": ts,
+                        }
+                    )
+                pol_map = {"negative": -0.6, "neutral": 0.0, "positive": 0.6}
+                v_cls = "neutral" if (rep == 0 and cls == "negative") else cls
+                vader_rows.append(
+                    {
+                        "uid": uid,
+                        "model_id": "vaderSentiment==3.3.2",
+                        "polarity": pol_map[v_cls],
+                        "pred_class": v_cls,
+                        "n_chars_scored": len(truncate_scored_text(text_body, 2000)),
+                    }
+                )
+                roberta_rows.append(
+                    {
+                        "uid": uid,
+                        "model_id": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+                        "p_neg": 0.8 if cls == "negative" else 0.1,
+                        "p_neu": 0.8 if cls == "neutral" else 0.1,
+                        "p_pos": 0.8 if cls == "positive" else 0.1,
+                        "polarity": pol_map[cls],
+                        "pred_class": cls,
+                        "max_softmax_score": 0.8,
+                        "n_chars_scored": len(truncate_scored_text(text_body, 2000)),
+                    }
+                )
+
+    # Add a test-era message and a post-t0 train message that must NEVER be sampled
+    for bad_uid, bad_ts, bad_key, bad_src in (
+        ("uid_test_forbidden", T0_TEST - 1000, "HADOOP-3", "3:1"),
+        ("uid_post_t0_forbidden", T0_TRAIN + 1, "HADOOP-1", "1:999"),
+    ):
+        bad_text = f"FORBIDDEN_LEAK_TEXT_{bad_uid}"
+        texts_rows.append(
+            {
+                "uid": bad_uid,
+                "channel": "jira_comment",
+                "source_id": bad_src,
+                "created_ms": bad_ts,
+                "author_hash": "auth_bad",
+                "issue_key": bad_key,
+                "cleaned_text": bad_text,
+                "n_chars": len(bad_text),
+                "list_name": None,
+            }
+        )
+        vader_rows.append(
+            {
+                "uid": bad_uid,
+                "model_id": "vaderSentiment==3.3.2",
+                "polarity": 0.0,
+                "pred_class": "neutral",
+                "n_chars_scored": len(bad_text),
+            }
+        )
+        roberta_rows.append(
+            {
+                "uid": bad_uid,
+                "model_id": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+                "p_neg": 0.1,
+                "p_neu": 0.8,
+                "p_pos": 0.1,
+                "polarity": 0.0,
+                "pred_class": "neutral",
+                "max_softmax_score": 0.8,
+                "n_chars_scored": len(bad_text),
+            }
+        )
+
+    texts_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("channel", pa.string()),
+            ("source_id", pa.string()),
+            ("created_ms", pa.int64()),
+            ("author_hash", pa.string()),
+            ("issue_key", pa.string()),
+            ("cleaned_text", pa.string()),
+            ("n_chars", pa.int32()),
+            ("list_name", pa.string()),
+        ]
+    )
+    links_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("ticket_key", pa.string()),
+            ("link_type", pa.string()),
+            ("created_ms", pa.int64()),
+        ]
+    )
+    vader_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("model_id", pa.string()),
+            ("polarity", pa.float64()),
+            ("pred_class", pa.string()),
+            ("n_chars_scored", pa.int32()),
+        ]
+    )
+    roberta_schema = pa.schema(
+        [
+            ("uid", pa.string()),
+            ("model_id", pa.string()),
+            ("p_neg", pa.float64()),
+            ("p_neu", pa.float64()),
+            ("p_pos", pa.float64()),
+            ("polarity", pa.float64()),
+            ("pred_class", pa.string()),
+            ("max_softmax_score", pa.float64()),
+            ("n_chars_scored", pa.int32()),
+        ]
+    )
+
+    def _cols(schema: pa.Schema, rows: list[dict[str, Any]]) -> dict[str, list[Any]]:
+        return {f.name: [r[f.name] for r in rows] for f in schema}
+
+    pq.write_table(
+        pa.table(_cols(texts_schema, texts_rows), schema=texts_schema),
+        interim_dir / "texts.parquet",
+    )
+    pq.write_table(
+        pa.table(_cols(links_schema, links_rows), schema=links_schema),
+        interim_dir / "links.parquet",
+    )
+    pq.write_table(
+        pa.table(_cols(vader_schema, vader_rows), schema=vader_schema),
+        interim_dir / "scores_vader.parquet",
+    )
+    pq.write_table(
+        pa.table(_cols(roberta_schema, roberta_rows), schema=roberta_schema),
+        interim_dir / "scores_roberta.parquet",
+    )
+    return {
+        "issues": interim_dir / "issues_t0.parquet",
+        "texts": interim_dir / "texts.parquet",
+        "links": interim_dir / "links.parquet",
+        "vader": interim_dir / "scores_vader.parquet",
+        "roberta": interim_dir / "scores_roberta.parquet",
+        "raw_text_lookup": {r["uid"]: r["cleaned_text"] for r in texts_rows},  # type: ignore[dict-item]
+    }
+
+
+def test_sample_blinded_deterministic_stratified_and_truncated(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_sampling_fixture(tmp_path)
+    raw_lookup: dict[str, str] = fix["raw_text_lookup"]  # type: ignore[assignment]
+
+    out_a = tmp_path / "ann_a"
+    out_b = tmp_path / "ann_b"
+    sum_a = sample_annotation_sheets(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        vader_path=fix["vader"],
+        roberta_path=fix["roberta"],
+        out_dir=out_a,
+        root=tmp_path,
+    )
+    sample_annotation_sheets(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        vader_path=fix["vader"],
+        roberta_path=fix["roberta"],
+        out_dir=out_b,
+        root=tmp_path,
+    )
+
+    assert sum_a["eligible_frame_size"] == 30
+    assert sum_a["n_calibration"] == 6
+    assert sum_a["n_total"] == 12
+    assert sum_a["n_double"] == 8
+
+    for fname in (
+        "main_blinded.csv",
+        "main_blinded.jsonl",
+        "annotator_a1.csv",
+        "annotator_a1.jsonl",
+        "annotator_a2.csv",
+        "annotator_a2.jsonl",
+        "calibration_blinded.csv",
+        "calibration_blinded.jsonl",
+        "sample_key.jsonl",
+    ):
+        assert (out_a / fname).read_bytes() == (out_b / fname).read_bytes()
+
+    # Check blinded columns contain ZERO model scores/predictions/strata and exact truncation
+    for csv_name in (
+        "main_blinded.csv",
+        "annotator_a1.csv",
+        "annotator_a2.csv",
+        "calibration_blinded.csv",
+    ):
+        with (out_a / csv_name).open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            assert tuple(reader.fieldnames or ()) == BLINDED_WORKSHEET_COLUMNS
+            for row in reader:
+                uid = row["uid"]
+                assert uid not in {"uid_test_forbidden", "uid_post_t0_forbidden"}
+                assert row["scored_text"] == truncate_scored_text(raw_lookup[uid], 2000)
+                assert len(row["scored_text"]) <= 2000
+                assert row["sentiment"] == ""
+                assert row["unsure"] == ""
+
+        jsonl_rows = [
+            json.loads(line)
+            for line in (out_a / csv_name.replace(".csv", ".jsonl"))
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        for jrow in jsonl_rows:
+            assert tuple(sorted(jrow.keys())) == tuple(sorted(BLINDED_WORKSHEET_COLUMNS))
+
+    # Disjointness and double/single assignments
+    cal_uids = {
+        json.loads(line)["uid"]
+        for line in (out_a / "calibration_blinded.jsonl").read_text(encoding="utf-8").splitlines()
+    }
+    main_uids = {
+        json.loads(line)["uid"]
+        for line in (out_a / "main_blinded.jsonl").read_text(encoding="utf-8").splitlines()
+    }
+    a1_uids = {
+        json.loads(line)["uid"]
+        for line in (out_a / "annotator_a1.jsonl").read_text(encoding="utf-8").splitlines()
+    }
+    a2_uids = {
+        json.loads(line)["uid"]
+        for line in (out_a / "annotator_a2.jsonl").read_text(encoding="utf-8").splitlines()
+    }
+    assert len(cal_uids) == 6
+    assert len(main_uids) == 12
+    assert cal_uids.isdisjoint(main_uids)
+    assert len(a1_uids & a2_uids) == 8
+    assert (a1_uids | a2_uids) == main_uids
+
+    # Sample key holds scores/strata and NEVER raw text
+    key_text = (out_a / "sample_key.jsonl").read_text(encoding="utf-8")
+    assert "SECRET_CORPUS_TEXT_" not in key_text
+    assert "roberta_pred_class" in key_text
+    assert "vader_pred_class" in key_text
+
+    # Reject test era explicitly
+    with pytest.raises(ValueError, match="Test-era"):
+        sample_annotation_sheets(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            vader_path=fix["vader"],
+            roberta_path=fix["roberta"],
+            out_dir=tmp_path / "ann_err",
+            eras=("train", "test"),
+        )
+
+    # CLI test prints zero raw text
+    rc = main(["annotate", "sample", "--config", str(cfg_path), "--root", str(tmp_path)])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "STHM annotate sample OK" in captured.out
+    assert "SECRET_CORPUS_TEXT_" not in captured.out
+    assert "SECRET_CORPUS_TEXT_" not in captured.err
+    assert "tail_marker_outside_limit" not in captured.out
+
+
+def test_irr_analytical_perfect_chance_and_known_matrices() -> None:
+    # 1. Perfect agreement across all 3 classes
+    perf = ["negative", "negative", "neutral", "neutral", "positive", "positive"]
+    perf_units = [[x, x] for x in perf]
+    assert compute_exact_agreement(perf, perf) == pytest.approx(1.0)
+    assert compute_cohen_kappa(perf, perf) == pytest.approx(1.0)
+    assert compute_cohen_kappa(perf, perf, weighted="linear") == pytest.approx(1.0)
+    assert compute_krippendorff_alpha(perf_units, level="nominal") == pytest.approx(1.0)
+    assert compute_krippendorff_alpha(perf_units, level="ordinal") == pytest.approx(1.0)
+
+    # 2. Balanced 3x3 uniform matrix (N=18, every ordered pair twice)
+    classes = ("negative", "neutral", "positive")
+    unif_a: list[str] = []
+    unif_b: list[str] = []
+    for a in classes:
+        for b in classes:
+            unif_a.extend([a, a])
+            unif_b.extend([b, b])
+    unif_units = [[a, b] for a, b in zip(unif_a, unif_b, strict=True)]
+    assert compute_exact_agreement(unif_a, unif_b) == pytest.approx(1.0 / 3.0)
+    assert compute_cohen_kappa(unif_a, unif_b) == pytest.approx(0.0)
+    assert compute_cohen_kappa(unif_a, unif_b, weighted="linear") == pytest.approx(0.0)
+    assert compute_krippendorff_alpha(unif_units, level="nominal") == pytest.approx(1.0 / 36.0)
+
+    # 3. Exact D_o == D_e Krippendorff zero matrix (N=8, n_0=6, n_1=10, 4 disagreements)
+    zero_a = [
+        "negative",
+        "negative",
+        "negative",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+    ]
+    zero_b = [
+        "negative",
+        "neutral",
+        "neutral",
+        "negative",
+        "negative",
+        "neutral",
+        "neutral",
+        "neutral",
+    ]
+    zero_units = [[a, b] for a, b in zip(zero_a, zero_b, strict=True)]
+    assert compute_krippendorff_alpha(zero_units, level="nominal") == pytest.approx(0.0)
+
+    # 4. Known asymmetric disagreement matrix (exact hand-verified numbers)
+    # Pairs: 4*(neg,neg), 1*(neg,neu), 1*(neu,neg), 3*(neu,neu), 1*(pos,pos) -> N=10, n=20
+    # Marginals: n_neg=10, n_neu=8, n_pos=2; O[neg,neu]=2, all other off-diag=0
+    # exact_agree = 8/10 = 0.8
+    # p_e = (5*5 + 4*4 + 1*1) / 100 = 0.42 -> kappa_unw = (0.8 - 0.42)/0.58 = 38/58
+    # alpha_nom = 1 - 19 * 2 / (10*8 + 10*2 + 8*2) = 1 - 38/116 = 78/116
+    known_a = ["negative"] * 5 + ["neutral"] * 4 + ["positive"]
+    known_b = ["negative"] * 4 + ["neutral"] + ["negative"] + ["neutral"] * 3 + ["positive"]
+    known_units = [[a, b] for a, b in zip(known_a, known_b, strict=True)]
+    assert compute_exact_agreement(known_a, known_b) == pytest.approx(0.8)
+    assert compute_cohen_kappa(known_a, known_b) == pytest.approx(38.0 / 58.0)
+    assert compute_krippendorff_alpha(known_units, level="nominal") == pytest.approx(78.0 / 116.0)
+
+    # Exact ordinal delta^2 for (neg, neu):
+    # mid_rank = (10 + 8) - 0.5*(10 + 8) = 9 -> delta^2 = 81
+    # (neg, pos): (10+8+2) - 0.5*(10+2) = 14 -> delta^2 = 196
+    # (neu, pos): (8+2) - 0.5*(8+2) = 5 -> delta^2 = 25
+    # exp_den = 10*8*81 + 10*2*196 + 8*2*25 = 6480 + 3920 + 400 = 10800
+    # obs_num = 2 * 81 = 162 -> alpha_ord = 1 - (19 * 162) / 10800 = 1 - 3078/10800
+    assert compute_krippendorff_alpha(known_units, level="ordinal") == pytest.approx(
+        1.0 - (19.0 * 162.0) / 10800.0
+    )
+
+    cm = compute_confusion_matrix(known_a, known_b)
+    assert cm == {
+        "negative": {"negative": 4, "neutral": 1, "positive": 0},
+        "neutral": {"negative": 1, "neutral": 3, "positive": 0},
+        "positive": {"negative": 0, "neutral": 0, "positive": 1},
+    }
+
+    # 5. Ordinal alpha penalizes extreme (neg vs pos) strictly more than adjacent (neg vs neu)
+    adj_units = [
+        ["negative", "negative"],
+        ["negative", "neutral"],
+        ["neutral", "neutral"],
+        ["positive", "positive"],
+        ["positive", "positive"],
+    ]
+    # Keep identical marginals and swap adjacent vs extreme disagreements
+    adj2 = [
+        ["negative", "negative"],
+        ["negative", "neutral"],
+        ["neutral", "negative"],
+        ["neutral", "neutral"],
+        ["positive", "positive"],
+        ["positive", "positive"],
+    ]
+    ext2 = [
+        ["negative", "negative"],
+        ["negative", "positive"],
+        ["positive", "negative"],
+        ["neutral", "neutral"],
+        ["neutral", "neutral"],
+        ["positive", "positive"],
+    ]
+    assert compute_krippendorff_alpha(adj2, level="nominal") == pytest.approx(
+        compute_krippendorff_alpha(ext2, level="nominal")
+    )
+    assert compute_krippendorff_alpha(adj2, level="ordinal") > compute_krippendorff_alpha(  # type: ignore[operator]
+        ext2, level="ordinal"
+    )
+    # Single-rated units are ignored safely
+    assert compute_krippendorff_alpha(
+        [["negative", None], *adj_units], level="nominal"
+    ) == pytest.approx(
+        compute_krippendorff_alpha(adj_units, level="nominal")  # type: ignore[arg-type]
+    )
+
+
+def test_irr_cli_and_model_macro_f1_weighted_and_unweighted(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg_path = _write_test_config(tmp_path)
+
+    # 4 items: u1, u2 double-annotated (u1 agrees neg, u2 adjudicated pos); u3/u4 single-annotated
+    a1_path = tmp_path / "a1.csv"
+    a2_path = tmp_path / "a2.csv"
+    gold_path = tmp_path / "gold.csv"
+    key_path = tmp_path / "sample_key.jsonl"
+
+    a1_path.write_text(
+        "item_id,uid,channel,scored_text,sentiment,unsure,note\n"
+        "A1-1,u1,email,TEXT_SECRET_1,negative,0,\n"
+        "A1-2,u2,email,TEXT_SECRET_2,neutral,0,\n"
+        "A1-3,u3,jira_comment,TEXT_SECRET_3,neutral,0,\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    a2_path.write_text(
+        "item_id,uid,channel,scored_text,sentiment,unsure,note\n"
+        "A2-1,u1,email,TEXT_SECRET_1,negative,0,\n"
+        "A2-2,u2,email,TEXT_SECRET_2,positive,0,\n"
+        "A2-4,u4,jira_comment,TEXT_SECRET_4,positive,0,\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    gold_path.write_text(
+        "uid,gold_label\nu1,negative\nu2,positive\nu3,neutral\nu4,positive\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    # RoBERTa gets all 4 right (macro_f1 = 1.0); VADER misses u2 (pred=neutral instead of positive)
+    key_rows = [
+        {
+            "uid": "u1",
+            "stratum_cell": "email:negative",
+            "frame_cell_size": 100,
+            "vader_pred_class": "negative",
+            "roberta_pred_class": "negative",
+        },
+        {
+            "uid": "u2",
+            "stratum_cell": "email:positive",
+            "frame_cell_size": 50,
+            "vader_pred_class": "neutral",
+            "roberta_pred_class": "positive",
+        },
+        {
+            "uid": "u3",
+            "stratum_cell": "jira_comment:neutral",
+            "frame_cell_size": 200,
+            "vader_pred_class": "neutral",
+            "roberta_pred_class": "neutral",
+        },
+        {
+            "uid": "u4",
+            "stratum_cell": "jira_comment:positive",
+            "frame_cell_size": 50,
+            "vader_pred_class": "positive",
+            "roberta_pred_class": "positive",
+        },
+    ]
+    key_path.write_text(
+        "\n".join(json.dumps(r) for r in key_rows) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    out_report = tmp_path / "artifacts" / "irr_report.json"
+    rc = main(
+        [
+            "annotate",
+            "irr",
+            "--config",
+            str(cfg_path),
+            "--annotator-a",
+            str(a1_path),
+            "--annotator-b",
+            str(a2_path),
+            "--gold",
+            str(gold_path),
+            "--key",
+            str(key_path),
+            "--out",
+            str(out_report),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "STHM annotate irr OK" in captured.out
+    assert "TEXT_SECRET_" not in captured.out
+    assert "TEXT_SECRET_" not in captured.err
+
+    report = json.loads(out_report.read_text(encoding="utf-8"))
+    assert "TEXT_SECRET_" not in out_report.read_text(encoding="utf-8")
+    assert not list(out_report.parent.glob("*.tmp"))
+    assert report["n_double"] == 2
+    assert report["n_gold"] == 4
+    assert report["human_irr"]["exact_agreement"] == pytest.approx(0.5)
+    assert report["roberta_vs_human"]["unweighted"]["macro_f1"] == pytest.approx(1.0)
+    assert report["roberta_vs_human"]["stratum_weighted"]["macro_f1"] == pytest.approx(1.0)
+    assert report["c2_primary_scorer"] == "roberta"
+
+    # VADER exact unweighted F1s:
+    # neg: tp=1, fp=0, fn=0 -> F1 = 1.0
+    # neu: tp=1, fp=1 (u2), fn=0 -> P=0.5, R=1.0 -> F1 = 2/3
+    # pos: tp=1, fp=0, fn=1 (u2) -> P=1.0, R=0.5 -> F1 = 2/3
+    expected_vader_unw = (1.0 + 2.0 / 3.0 + 2.0 / 3.0) / 3.0
+    assert report["vader_vs_human"]["unweighted"]["macro_f1"] == pytest.approx(expected_vader_unw)
+
+    # VADER exact stratum-weighted F1s (weights: u1=100, u2=50, u3=200, u4=50):
+    # neg: tp=100 -> F1=1.0
+    # neu: tp=200, fp=50, fn=0 -> P=200/250=0.8, R=1.0 -> F1=1.6/1.8=8/9
+    # pos: tp=50, fp=0, fn=50 -> P=1.0, R=0.5 -> F1=2/3
+    expected_vader_w = (1.0 + 8.0 / 9.0 + 2.0 / 3.0) / 3.0
+    assert report["vader_vs_human"]["stratum_weighted"]["macro_f1"] == pytest.approx(
+        expected_vader_w
+    )
+
+    # Direct evaluate_irr without explicit gold uses consensus double + single items
+    no_gold_report = evaluate_irr(
+        annotator_a_path=a1_path,
+        annotator_b_path=a2_path,
+        out_path=tmp_path / "artifacts" / "irr_no_gold.json",
+    )
+    assert no_gold_report["gold_source"] == "consensus_and_single"
+    assert no_gold_report["n_gold"] == 3
+    assert no_gold_report["n_unresolved_disagreements"] == 1
