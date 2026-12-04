@@ -5,13 +5,16 @@ from __future__ import annotations
 import random
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+import joblib
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
 from sthm.config import load_config
-from sthm.features import VADER_FEATURES, build_features
+from sthm.features import ALL_FEATURE_COLUMNS, STRUCTURAL_FEATURES, VADER_FEATURES, build_features
 from sthm.landmark.cohort import MODEL_B, Admit, LandmarkCfg, admit, build
 from sthm.landmark.labels import label_issue
 from sthm.landmark.replay import (
@@ -21,10 +24,12 @@ from sthm.landmark.replay import (
     Exclusion,
     Inconsistent,
     build_ctx,
+    date_to_utc_ms,
     norm,
     parse_issue,
     reverse_replay,
 )
+from sthm.modeling import run_train_val
 
 C0 = 1_577_836_800_000  # 2020-01-01T00:00:00Z
 CFG = LandmarkCfg(
@@ -817,3 +822,350 @@ def test_5_feature_assembly_future_perturbation_invariance(tmp_path: Path) -> No
     pre_row = _run_case("pre", [("u_pre2", "email", row.t0 - 2)])
     assert pre_row["n_comms_pre_t0"] == 2
     assert pre_row[VADER_FEATURES[0]] != base_row[VADER_FEATURES[0]]
+
+
+def _write_inv6_config(tmp_path: Path) -> Path:
+    cfg_path = tmp_path / "inv6_config.yaml"
+    cfg_path.write_text(
+        "\n".join(
+            [
+                "schema_version: 1",
+                "status: draft",
+                "study_id: inv6-test",
+                'snapshot_utc: "2026-12-03T00:00:00Z"',
+                "seed: 20261202",
+                "n_jobs: 2",
+                "sources:",
+                "  jira:",
+                '    base_url: "https://issues.example.org/jira"',
+                "    projects: [HADOOP, HDFS, YARN, MAPREDUCE]",
+                '    created_from: "2017-01-01"',
+                '    created_to: "2025-12-31"',
+                "    request_interval_s: 0.0",
+                '    user_agent: "sthm-test/0.1.0 (mailto:test@example.org)"',
+                "landmark:",
+                "  W_days: 14",
+                "  H_days: 90",
+                "split:",
+                '  train_end: "2022-06-30"',
+                '  val_end: "2023-12-31"',
+                "  embargo_days: 90",
+                "features:",
+                "  default: deny",
+                "  model_B_structural:",
+                *[f"    - {col}" for col in STRUCTURAL_FEATURES],
+                "models:",
+                "  learners: [logreg, hist_gbm]",
+                "  grid:",
+                "    logreg: {C: [0.1, 1.0]}",
+                "    hist_gbm: {max_depth: [3], learning_rate: [0.05], max_iter: [10]}",
+                "evaluation:",
+                "  bootstrap: {B: 50, unit: ticket, stratified_by_label: true}",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return cfg_path
+
+
+def _write_inv6_features(path: Path, rows: list[dict[str, Any]]) -> None:
+    schema = pa.schema(
+        [
+            ("iid", pa.int64()),
+            ("key_t0", pa.string()),
+            ("created_ms", pa.int64()),
+            ("t0_ms", pa.int64()),
+            ("split_era", pa.string()),
+            ("project", pa.string()),
+            ("issue_type", pa.string()),
+            ("priority_t0", pa.string()),
+            ("status_t0", pa.string()),
+            ("has_assignee_t0", pa.bool_()),
+            ("n_components_t0", pa.int32()),
+            ("has_fix_version_t0", pa.bool_()),
+            ("n_issue_links_t0", pa.int32()),
+            ("description_len_t0", pa.int32()),
+            ("n_changelog_events_pre_t0", pa.int32()),
+            ("days_since_last_changelog_event_t0", pa.float64()),
+            ("reporter_prior_issues_asof_t0", pa.int32()),
+            ("n_comms_pre_t0", pa.int32()),
+            ("n_jira_comments_pre_t0", pa.int32()),
+            ("n_emails_pre_t0", pa.int32()),
+            ("has_pre_t0_comms", pa.bool_()),
+            ("has_pre_t0_jira_comments", pa.bool_()),
+            ("has_pre_t0_emails", pa.bool_()),
+            ("n_unique_authors_pre_t0", pa.int32()),
+            ("vader_polarity_mean", pa.float64()),
+            ("vader_polarity_min", pa.float64()),
+            ("vader_polarity_max", pa.float64()),
+            ("vader_polarity_std", pa.float64()),
+            ("vader_neg_share", pa.float64()),
+            ("vader_pos_share", pa.float64()),
+            ("roberta_polarity_mean", pa.float64()),
+            ("roberta_polarity_min", pa.float64()),
+            ("roberta_polarity_max", pa.float64()),
+            ("roberta_polarity_std", pa.float64()),
+            ("roberta_neg_share", pa.float64()),
+            ("roberta_pos_share", pa.float64()),
+            ("roberta_max_softmax_score_mean", pa.float64()),
+            ("y", pa.int8()),
+            ("qualifying_kinds", pa.int8()),
+            ("n_qualifying", pa.int32()),
+            ("first_qualifying_ms", pa.int64()),
+        ]
+    )
+    arrays: list[pa.Array] = []
+    for field in schema:
+        vals = [r[field.name] for r in rows]
+        if pa.types.is_floating(field.type):
+            arrays.append(pa.array(vals, type=field.type, from_pandas=False))
+        else:
+            arrays.append(pa.array(vals, type=field.type))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.table(arrays, schema=schema), path)
+
+
+def _inv6_synthetic_rows() -> list[dict[str, Any]]:
+    rng = np.random.default_rng(77)
+    val_start_ms = date_to_utc_ms("2022-06-30", end_of_day_exclusive=True)
+    test_start_ms = date_to_utc_ms("2023-12-31", end_of_day_exclusive=True)
+    embargo_ms = 90 * DAY_MS
+
+    rows: list[dict[str, Any]] = []
+    iid = 5000
+    specs = [
+        ("train", 60, val_start_ms - embargo_ms - 360 * DAY_MS, val_start_ms - embargo_ms - DAY_MS),
+        ("embargo", 4, val_start_ms - 80 * DAY_MS, val_start_ms - 5 * DAY_MS),
+        ("val", 20, val_start_ms + DAY_MS, test_start_ms - embargo_ms - DAY_MS),
+        ("test", 20, test_start_ms + DAY_MS, test_start_ms + 120 * DAY_MS),
+    ]
+    for era, count, lo_ms, hi_ms in specs:
+        for i in range(count):
+            iid += 1
+            t0_ms = int(lo_ms + (i * (hi_ms - lo_ms)) // max(1, count - 1))
+            has_comms = (i % 3) != 0
+            days_idle = float(rng.uniform(0.5, 12.0))
+            v_pol = float(rng.uniform(-0.8, 0.8)) if has_comms else float("nan")
+            r_pol = (
+                float(np.clip(v_pol + rng.normal(0.0, 0.1), -1.0, 1.0))
+                if has_comms
+                else float("nan")
+            )
+            y_val = int((days_idle - 4.0 - (2.0 * v_pol if has_comms else 0.0)) > 0.0)
+            rows.append(
+                {
+                    "iid": iid,
+                    "key_t0": f"HDFS-{iid}",
+                    "created_ms": t0_ms - 14 * DAY_MS,
+                    "t0_ms": t0_ms,
+                    "split_era": era,
+                    "project": ("HADOOP", "HDFS", "YARN", "MAPREDUCE")[i % 4],
+                    "issue_type": ("Bug", "Improvement")[i % 2],
+                    "priority_t0": ("Major", "Critical", None)[i % 3],
+                    "status_t0": ("Open", "Reopened")[i % 2],
+                    "has_assignee_t0": bool(i % 2 == 0),
+                    "n_components_t0": i % 3,
+                    "has_fix_version_t0": bool(i % 4 == 0),
+                    "n_issue_links_t0": i % 2,
+                    "description_len_t0": 50 + (i * 17) % 300,
+                    "n_changelog_events_pre_t0": i % 6,
+                    "days_since_last_changelog_event_t0": days_idle,
+                    "reporter_prior_issues_asof_t0": i % 5,
+                    "n_comms_pre_t0": 2 if has_comms else 0,
+                    "n_jira_comments_pre_t0": 1 if has_comms else 0,
+                    "n_emails_pre_t0": 1 if has_comms else 0,
+                    "has_pre_t0_comms": bool(has_comms),
+                    "has_pre_t0_jira_comments": bool(has_comms),
+                    "has_pre_t0_emails": bool(has_comms),
+                    "n_unique_authors_pre_t0": 2 if has_comms else 0,
+                    "vader_polarity_mean": v_pol,
+                    "vader_polarity_min": v_pol - 0.1 if has_comms else float("nan"),
+                    "vader_polarity_max": v_pol + 0.1 if has_comms else float("nan"),
+                    "vader_polarity_std": 0.1 if has_comms else float("nan"),
+                    "vader_neg_share": 0.5 if has_comms else float("nan"),
+                    "vader_pos_share": 0.5 if has_comms else float("nan"),
+                    "roberta_polarity_mean": r_pol,
+                    "roberta_polarity_min": r_pol - 0.1 if has_comms else float("nan"),
+                    "roberta_polarity_max": r_pol + 0.1 if has_comms else float("nan"),
+                    "roberta_polarity_std": 0.1 if has_comms else float("nan"),
+                    "roberta_neg_share": 0.5 if has_comms else float("nan"),
+                    "roberta_pos_share": 0.5 if has_comms else float("nan"),
+                    "roberta_max_softmax_score_mean": 0.85 if has_comms else float("nan"),
+                    "y": None if era == "test" else y_val,
+                    "qualifying_kinds": None if era == "test" else (0 if y_val == 1 else 1),
+                    "n_qualifying": None if era == "test" else (0 if y_val == 1 else 1),
+                    "first_qualifying_ms": None
+                    if era == "test"
+                    else (None if y_val == 1 else t0_ms + 3 * DAY_MS),
+                }
+            )
+    return rows
+
+
+def test_6a_val_and_test_perturbation_invariance(tmp_path: Path) -> None:
+    """Invariant 6a: extreme val/test perturbations yield bit-identical fitted models on train."""
+    cfg = load_config(_write_inv6_config(tmp_path))
+    base_rows = _inv6_synthetic_rows()
+    pert_rows = [dict(r) for r in base_rows]
+
+    for row in pert_rows:
+        if row["split_era"] in {"val", "test"}:
+            row["project"] = "PERTURBED_EXTREME_PROJ"
+            row["priority_t0"] = "PERTURBED_EXTREME_PRIO"
+            row["days_since_last_changelog_event_t0"] = 1e7
+            row["description_len_t0"] = 999_999
+            row["n_changelog_events_pre_t0"] = 888_888
+            row["vader_polarity_mean"] = -1e7
+            row["roberta_polarity_mean"] = 1e7
+            if row["split_era"] == "val":
+                row["y"] = 1 - int(row["y"])
+
+    base_pq = tmp_path / "base" / "features_t0.parquet"
+    pert_pq = tmp_path / "pert" / "features_t0.parquet"
+    _write_inv6_features(base_pq, base_rows)
+    _write_inv6_features(pert_pq, pert_rows)
+
+    base_res = run_train_val(
+        cfg,
+        features_path=base_pq,
+        models_dir=tmp_path / "base_models",
+        out_path=tmp_path / "base_val_results.json",
+        root=tmp_path,
+    )
+    pert_res = run_train_val(
+        cfg,
+        features_path=pert_pq,
+        models_dir=tmp_path / "pert_models",
+        out_path=tmp_path / "pert_val_results.json",
+        root=tmp_path,
+    )
+
+    train_df = pq.read_table(base_pq).to_pandas()
+    train_df = train_df[train_df["split_era"] == "train"].reset_index(drop=True)
+
+    for b_key, b_entry in base_res["baselines"].items():
+        m_base = joblib.load(tmp_path / b_entry["model_path"])
+        m_pert = joblib.load(tmp_path / pert_res["baselines"][b_key]["model_path"])
+        cols = list(b_entry["feature_columns"])
+        assert np.array_equal(
+            m_base.predict_proba(train_df.loc[:, cols]),
+            m_pert.predict_proba(train_df.loc[:, cols]),
+        )
+
+    for m_key, m_entry in base_res["models"].items():
+        p_entry = pert_res["models"][m_key]
+        assert m_entry["best_params"] == p_entry["best_params"]
+        assert m_entry["train_cv_ap"] == p_entry["train_cv_ap"]
+
+        m_base = joblib.load(tmp_path / m_entry["model_path"])
+        m_pert = joblib.load(tmp_path / p_entry["model_path"])
+        cols = list(m_entry["feature_columns"])
+        x_tr = train_df.loc[:, cols]
+        assert np.array_equal(m_base.predict_proba(x_tr), m_pert.predict_proba(x_tr))
+
+        # Inspect internal preprocessor statistics and estimator weights per fold
+        for cal_b, cal_p in zip(
+            m_base.calibrated_classifiers_,
+            m_pert.calibrated_classifiers_,
+            strict=True,
+        ):
+            pipe_b = cal_b.estimator
+            pipe_p = cal_p.estimator
+            prep_b = pipe_b.named_steps["prep"]
+            prep_p = pipe_p.named_steps["prep"]
+            if "cat" in prep_b.named_transformers_:
+                ohe_b = prep_b.named_transformers_["cat"].named_steps["ohe"]
+                ohe_p = prep_p.named_transformers_["cat"].named_steps["ohe"]
+                for cats_b, cats_p in zip(ohe_b.categories_, ohe_p.categories_, strict=True):
+                    assert np.array_equal(cats_b, cats_p)
+            if m_entry["learner"] == "logreg":
+                num_b = prep_b.named_transformers_["num"]
+                num_p = prep_p.named_transformers_["num"]
+                assert np.array_equal(
+                    num_b.named_steps["imp"].statistics_,
+                    num_p.named_steps["imp"].statistics_,
+                    equal_nan=True,
+                )
+                assert np.array_equal(
+                    num_b.named_steps["scaler"].mean_, num_p.named_steps["scaler"].mean_
+                )
+                assert np.array_equal(
+                    num_b.named_steps["scaler"].scale_, num_p.named_steps["scaler"].scale_
+                )
+                assert np.array_equal(
+                    pipe_b.named_steps["clf"].coef_, pipe_p.named_steps["clf"].coef_
+                )
+                assert np.array_equal(
+                    pipe_b.named_steps["clf"].intercept_,
+                    pipe_p.named_steps["clf"].intercept_,
+                )
+            else:
+                assert np.array_equal(
+                    pipe_b.named_steps["clf"].train_score_,
+                    pipe_p.named_steps["clf"].train_score_,
+                )
+            for c_sub_b, c_sub_p in zip(cal_b.calibrators, cal_p.calibrators, strict=True):
+                assert c_sub_b.a_ == c_sub_p.a_
+                assert c_sub_b.b_ == c_sub_p.b_
+
+    # Non-vacuous check: val perturbations changed validation AP metrics
+    assert (
+        base_res["models"]["model_C__logreg"]["val_metrics"]["average_precision"]
+        != pert_res["models"]["model_C__logreg"]["val_metrics"]["average_precision"]
+    )
+    assert tuple(ALL_FEATURE_COLUMNS)
+
+
+def test_6b_train_val_succeeds_without_labels_test(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Invariant 6b: run_train_val succeeds when labels_test.parquet is absent or unreadable."""
+    cfg = load_config(_write_inv6_config(tmp_path))
+    features_pq = tmp_path / "data" / "processed" / "features_t0.parquet"
+    _write_inv6_features(features_pq, _inv6_synthetic_rows())
+
+    labels_test_path = tmp_path / "data" / "processed" / "labels_test.parquet"
+    assert not labels_test_path.exists()
+
+    # 1. Missing labels_test.parquet
+    res_missing = run_train_val(
+        cfg,
+        features_path=features_pq,
+        models_dir=tmp_path / "models_missing",
+        out_path=tmp_path / "val_missing.json",
+        root=tmp_path,
+        model_names=("model_B", "model_C"),
+    )
+    assert "model_B__logreg" in res_missing["models"]
+
+    # 2. Unreadable/corrupt labels_test.parquet + pq.read_table guard
+    labels_test_path.parent.mkdir(parents=True, exist_ok=True)
+    labels_test_path.write_bytes(b"corrupt-sentinel-must-never-be-read")
+
+    orig_read_table = pq.read_table
+
+    def _guard_read_table(source: Any, *args: Any, **kwargs: Any) -> Any:
+        if "labels_test" in str(source):
+            raise AssertionError("run_train_val must never read labels_test.parquet")
+        return orig_read_table(source, *args, **kwargs)
+
+    monkeypatch.setattr(pq, "read_table", _guard_read_table)
+
+    res_corrupt = run_train_val(
+        cfg,
+        features_path=features_pq,
+        models_dir=tmp_path / "models_corrupt",
+        out_path=tmp_path / "val_corrupt.json",
+        root=tmp_path,
+        model_names=("model_B", "model_C"),
+    )
+    assert set(res_corrupt["models"]) == set(res_missing["models"])
+    for key in res_missing["models"]:
+        m_cor = res_corrupt["models"][key]
+        m_mis = res_missing["models"][key]
+        assert m_cor["model_sha256"] == m_mis["model_sha256"]
+        assert m_cor["best_params"] == m_mis["best_params"]
+        assert m_cor["val_metrics"] == m_mis["val_metrics"]
