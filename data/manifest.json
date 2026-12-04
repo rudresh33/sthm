@@ -841,6 +841,25 @@
       "sha256": "99a3058c3931038d97ef68f82b6462c631114e9ab25b24b9ebd84e2f212fb864"
     },
     {
+      "bytes": 13412033,
+      "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+      "created_utc": "2026-12-04T10:18:49Z",
+      "inputs": [
+        "95b0c7c8ead07c1118c52bc8053b4d1f717e8ab73ae9491e3346796baee20d2e"
+      ],
+      "kind": "scores_roberta",
+      "path": "data/interim/scores_roberta.parquet",
+      "produced_by": {
+        "command": "sthm score verify",
+        "git_commit": "950b204",
+        "git_dirty": false,
+        "sthm_version": "0.1.0"
+      },
+      "rows": 114352,
+      "semantic_sha256": null,
+      "sha256": "84fb4499cf06f13275b28ad248f6fde72918c7d8380676b8dcee96a22f7df243"
+    },
+    {
       "bytes": 8420752,
       "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
       "created_utc": "2026-12-03T12:03:13Z",
