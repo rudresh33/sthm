@@ -656,6 +656,36 @@ def _cmd_study_unlock_test(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_study_report(args: argparse.Namespace) -> int:
+    from sthm.config import load_config
+    from sthm.reporting.report import generate_study_report
+
+    root = Path(args.root).resolve()
+    cfg = load_config(_resolve_path(args.config, root))
+    res = generate_study_report(
+        cfg,
+        out_dir=_resolve_path(args.out_dir, root),
+        replay_audit_path=_resolve_path(args.replay_audit, root),
+        ledger_summary_path=_resolve_path(args.ledger_summary, root),
+        g2_audit_path=_resolve_path(args.g2_audit, root),
+        irr_report_path=_resolve_path(args.irr_report, root),
+        val_results_path=_resolve_path(args.val_results, root),
+        test_results_path=_resolve_path(args.test_results, root),
+        test_receipt_path=_resolve_path(args.test_receipt, root),
+        manifest_path=_resolve_path(args.manifest, root),
+        root=root,
+        register_manifest=bool(args.register_manifest),
+    )
+    print(
+        "STHM study report OK | "
+        f"mode={res['mode']} | "
+        f"tables={len(res['table_paths'])} | "
+        f"figures={len(res['figure_paths'])} | "
+        f"out={res['report_path']}"
+    )
+    return 0
+
+
 def _cmd_stub(args: argparse.Namespace) -> int:
     verb = getattr(args, "verb", "command")
     subverb = getattr(args, "subverb", None)
@@ -1103,9 +1133,63 @@ def build_parser() -> argparse.ArgumentParser:
     study_unlock.add_argument("--root", default=".", help="Repository root for relative paths")
     study_unlock.set_defaults(func=_cmd_study_unlock_test)
 
-    study_report = study_sub.add_parser("report", help="Generate static study report")
-    study_report.add_argument("--config", required=True)
-    study_report.set_defaults(func=_cmd_stub)
+    study_report = study_sub.add_parser(
+        "report",
+        help="Generate Markdown report, IEEE LaTeX tables, and SVG figures",
+    )
+    study_report.add_argument("--config", required=True, help="Study config YAML path")
+    study_report.add_argument(
+        "--out-dir",
+        default="artifacts/report",
+        help="Output directory for study_report.md, tables/*.tex, and figures/*.svg",
+    )
+    study_report.add_argument(
+        "--replay-audit",
+        default="artifacts/replay_audit.json",
+        help="Path to G1 replay_audit.json",
+    )
+    study_report.add_argument(
+        "--ledger-summary",
+        default="artifacts/ledger_summary.json",
+        help="Path to ledger_summary.json",
+    )
+    study_report.add_argument(
+        "--g2-audit",
+        default="artifacts/g2_train_audit.json",
+        help="Path to G2 g2_train_audit.json",
+    )
+    study_report.add_argument(
+        "--irr-report",
+        default="artifacts/irr_report.json",
+        help="Optional path to irr_report.json",
+    )
+    study_report.add_argument(
+        "--val-results",
+        default="artifacts/val_results.json",
+        help="Optional path to val_results.json",
+    )
+    study_report.add_argument(
+        "--test-results",
+        default="artifacts/test_results.json",
+        help="Optional path to test_results.json",
+    )
+    study_report.add_argument(
+        "--test-receipt",
+        default="artifacts/test_unlock_receipt.json",
+        help="Optional path to test_unlock_receipt.json",
+    )
+    study_report.add_argument(
+        "--manifest",
+        default="data/manifest.json",
+        help="Path to manifest JSON",
+    )
+    study_report.add_argument(
+        "--register-manifest",
+        action="store_true",
+        help="Register generated report, table, and figure artifacts in data/manifest.json",
+    )
+    study_report.add_argument("--root", default=".", help="Repository root for relative paths")
+    study_report.set_defaults(func=_cmd_study_report)
 
     # 8. score
     score_p = subparsers.add_parser(
