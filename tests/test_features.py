@@ -888,3 +888,137 @@ def test_build_features_cli_manifest_and_policy_guards(
             audit_out_path=tmp_path / "x.json",
         )
     assert len(ALL_FEATURE_COLUMNS) == 32
+
+
+def test_allowed_link_types_c3_filtering_and_audit_record(tmp_path: Path) -> None:
+    import yaml
+
+    base_cfg_path = _write_study_config(tmp_path)
+    base_raw = yaml.safe_load(base_cfg_path.read_text(encoding="utf-8"))
+
+    c3_raw = dict(base_raw)
+    c3_raw["linking"] = {"allowed_link_types": ["subject_key"]}
+    c3_cfg_path = tmp_path / "study_c3.yaml"
+    c3_cfg_path.write_text(yaml.safe_dump(c3_raw), encoding="utf-8", newline="\n")
+
+    bad_raw = dict(base_raw)
+    bad_raw["linking"] = {"allowed_link_types": ["unknown_type"]}
+    bad_cfg_path = tmp_path / "study_bad_link.yaml"
+    bad_cfg_path.write_text(yaml.safe_dump(bad_raw), encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match="unsupported link type"):
+        load_config(bad_cfg_path)
+
+    cfg_default = load_config(base_cfg_path)
+    cfg_c3 = load_config(c3_cfg_path)
+    assert cfg_default.linking.allowed_link_types == ("subject_key", "body_key")
+    assert cfg_c3.linking.allowed_link_types == ("subject_key",)
+
+    issues_path = tmp_path / "data" / "interim" / "issues_c3.parquet"
+    _write_issues_table(
+        issues_path,
+        [
+            _make_issue_row(iid=1, key_t0="HADOOP-1", t0_ms=T0_TRAIN, split_era="train", y=1),
+            _make_issue_row(iid=2, key_t0="HADOOP-2", t0_ms=T0_TEST, split_era="test", y=None),
+        ],
+    )
+
+    jc = _msg_entry(
+        "uid_jc",
+        channel="jira_comment",
+        source_id="1:1",
+        created_ms=T0_TRAIN - 500,
+        author_hash="auth_jc",
+        issue_key="HADOOP-1",
+        vader_pol=0.0,
+        vader_cls="neutral",
+        roberta_pol=0.0,
+        roberta_cls="neutral",
+        roberta_mss=0.7,
+    )
+    em_subj = _msg_entry(
+        "uid_em_subj",
+        channel="email",
+        source_id="<s@example.org>",
+        created_ms=T0_TRAIN - 400,
+        author_hash="auth_subj",
+        issue_key=None,
+        vader_pol=0.8,
+        vader_cls="positive",
+        roberta_pol=0.8,
+        roberta_cls="positive",
+        roberta_mss=0.9,
+    )
+    em_body = _msg_entry(
+        "uid_em_body",
+        channel="email",
+        source_id="<b@example.org>",
+        created_ms=T0_TRAIN - 300,
+        author_hash="auth_body",
+        issue_key=None,
+        vader_pol=-0.8,
+        vader_cls="negative",
+        roberta_pol=-0.8,
+        roberta_cls="negative",
+        roberta_mss=0.9,
+    )
+
+    interim = _write_comms_inputs(
+        tmp_path / "c3_interim",
+        texts=[jc[0], em_subj[0], em_body[0]],
+        links=[
+            {
+                "uid": "uid_em_subj",
+                "ticket_key": "HADOOP-1",
+                "link_type": "subject_key",
+                "created_ms": T0_TRAIN - 400,
+            },
+            {
+                "uid": "uid_em_body",
+                "ticket_key": "HADOOP-1",
+                "link_type": "body_key",
+                "created_ms": T0_TRAIN - 300,
+            },
+        ],
+        vader_scores=[jc[1], em_subj[1], em_body[1]],
+        roberta_scores=[jc[2], em_subj[2], em_body[2]],
+    )
+
+    out_def = tmp_path / "out_def" / "features_t0.parquet"
+    audit_def = tmp_path / "out_def" / "g2_train_audit.json"
+    build_features(
+        cfg_default,
+        issues_path=issues_path,
+        texts_path=interim["texts"],
+        links_path=interim["links"],
+        vader_path=interim["vader"],
+        roberta_path=interim["roberta"],
+        out_path=out_def,
+        audit_out_path=audit_def,
+    )
+    row_def = pq.read_table(out_def).to_pylist()[0]
+    assert row_def["n_emails_pre_t0"] == 2
+    assert row_def["n_jira_comments_pre_t0"] == 1
+    assert row_def["n_comms_pre_t0"] == 3
+    assert json.loads(audit_def.read_text(encoding="utf-8"))["allowed_link_types"] == [
+        "subject_key",
+        "body_key",
+    ]
+
+    out_c3 = tmp_path / "out_c3" / "features_t0.parquet"
+    audit_c3 = tmp_path / "out_c3" / "g2_train_audit.json"
+    build_features(
+        cfg_c3,
+        issues_path=issues_path,
+        texts_path=interim["texts"],
+        links_path=interim["links"],
+        vader_path=interim["vader"],
+        roberta_path=interim["roberta"],
+        out_path=out_c3,
+        audit_out_path=audit_c3,
+    )
+    row_c3 = pq.read_table(out_c3).to_pylist()[0]
+    assert row_c3["n_emails_pre_t0"] == 1
+    assert row_c3["n_jira_comments_pre_t0"] == 1
+    assert row_c3["n_comms_pre_t0"] == 2
+    assert row_c3["vader_neg_share"] == pytest.approx(0.0)
+    assert json.loads(audit_c3.read_text(encoding="utf-8"))["allowed_link_types"] == ["subject_key"]

@@ -443,6 +443,7 @@ def sample_annotation_sheets(
     eras: Sequence[str] | None = None,
     seed: int | None = None,
     max_chars: int = DEFAULT_MAX_CHARS,
+    render_html: bool = True,
     batch_size: int = 10_000,
     root: Path | str | None = None,
 ) -> dict[str, Any]:
@@ -666,4 +667,30 @@ def sample_annotation_sheets(
     }
     summary_path = target_dir / "sample_summary.json"
     _write_json_atomic(summary_path, summary_payload)
+
+    if render_html:
+        from sthm.annotate.ui import render_sentiment_annotator_html
+
+        ui_targets = [
+            (target_dir / "annotator_a1.csv", target_dir / "annotator_a1_app.html", "annotator_a1"),
+            (target_dir / "annotator_a2.csv", target_dir / "annotator_a2_app.html", "annotator_a2"),
+        ]
+        if eff_cal > 0:
+            ui_targets.append(
+                (
+                    target_dir / "calibration_blinded.csv",
+                    target_dir / "calibration_app.html",
+                    "calibration_blinded",
+                )
+            )
+        ui_files: list[str] = []
+        for csv_src, html_dst, s_name in ui_targets:
+            render_sentiment_annotator_html(
+                csv_src,
+                out_path=html_dst,
+                sheet_name=s_name,
+            )
+            ui_files.append(str(html_dst))
+        summary_payload["ui_files"] = ui_files
+
     return summary_payload

@@ -18,6 +18,7 @@ SUPPORTED_SCHEMA_VERSION = 1
 MAX_N_JOBS = 2
 VALID_STATUSES = frozenset({"draft", "frozen"})
 FORBIDDEN_JIRA_FIELDS = frozenset({"watches", "votes", "updated", "resolutiondate", "subtasks"})
+VALID_LINK_TYPES: tuple[str, ...] = ("subject_key", "body_key")
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _THREAD_ENV_VARS = (
@@ -65,6 +66,13 @@ class MailSourceConfig:
 
 
 @dataclass(frozen=True)
+class LinkingConfig:
+    """Validated configuration for email-to-ticket link filtering (Contingency C3)."""
+
+    allowed_link_types: tuple[str, ...] = VALID_LINK_TYPES
+
+
+@dataclass(frozen=True)
 class StudyConfig:
     """Validated study configuration and its deterministic SHA-256 digest."""
 
@@ -79,6 +87,7 @@ class StudyConfig:
     config_sha256: str
     source_path: Path | None = None
     mail: MailSourceConfig | None = None
+    linking: LinkingConfig = LinkingConfig()
 
 
 def configure_thread_limits(n_jobs: int = 2) -> None:
@@ -351,6 +360,32 @@ def _validate_mail_block(
     )
 
 
+def _validate_linking_block(raw_linking: Any) -> LinkingConfig:
+    if raw_linking is None:
+        return LinkingConfig()
+    if not isinstance(raw_linking, Mapping):
+        raise ValueError("linking must be a mapping")
+    allowed_raw = raw_linking.get("allowed_link_types")
+    if allowed_raw is None:
+        return LinkingConfig()
+    if not isinstance(allowed_raw, (list, tuple)) or not allowed_raw:
+        raise ValueError("linking.allowed_link_types must be a non-empty list")
+    valid_set = frozenset(VALID_LINK_TYPES)
+    unique_types: list[str] = []
+    seen: set[str] = set()
+    for item in allowed_raw:
+        token = _require_non_empty_str(item, "linking.allowed_link_types[]")
+        if token not in valid_set:
+            raise ValueError(
+                f"linking.allowed_link_types contains unsupported link type {token!r}; "
+                f"allowed: {list(VALID_LINK_TYPES)}"
+            )
+        if token not in seen:
+            seen.add(token)
+            unique_types.append(token)
+    return LinkingConfig(allowed_link_types=tuple(unique_types))
+
+
 def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfig:
     """Validate raw parsed YAML dictionary and return an immutable StudyConfig."""
     if not isinstance(data, dict):
@@ -386,6 +421,7 @@ def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfi
 
     if "features" in data:
         _validate_features_block(data["features"])
+    linking_cfg = _validate_linking_block(data.get("linking"))
 
     config_sha256 = compute_config_sha256(data)
     return StudyConfig(
@@ -400,6 +436,7 @@ def validate_config(data: Any, *, source_path: Path | None = None) -> StudyConfi
         raw=dict(data),
         config_sha256=config_sha256,
         source_path=source_path,
+        linking=linking_cfg,
     )
 
 

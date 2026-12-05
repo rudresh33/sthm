@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sthm import __version__
-from sthm.config import FORBIDDEN_JIRA_FIELDS, StudyConfig
+from sthm.config import FORBIDDEN_JIRA_FIELDS, VALID_LINK_TYPES, StudyConfig
 from sthm.landmark.cohort import MODEL_B
 from sthm.manifest import get_git_provenance, register_file
 from sthm.scoring.common import (
@@ -144,9 +144,17 @@ def _load_email_links(
     links_path: Path,
     key_to_idx: dict[str, int],
     *,
+    allowed_link_types: Sequence[str] = VALID_LINK_TYPES,
     batch_size: int,
 ) -> dict[str, list[tuple[int, int]]]:
     import pyarrow.parquet as pq
+
+    allowed_set = set(allowed_link_types)
+    if not allowed_set or not allowed_set.issubset(VALID_LINK_TYPES):
+        raise ValueError(
+            f"Unsupported allowed_link_types {list(allowed_link_types)!r}; "
+            f"expected non-empty subset of {list(VALID_LINK_TYPES)}"
+        )
 
     links_pf = pq.ParquetFile(links_path)
     schema_names = set(links_pf.schema_arrow.names)
@@ -154,16 +162,25 @@ def _load_email_links(
         if req not in schema_names:
             raise ValueError(f"links.parquet missing required column {req!r}")
 
+    has_link_type = "link_type" in schema_names
+    if not has_link_type and allowed_set != set(VALID_LINK_TYPES):
+        raise ValueError(
+            "links.parquet missing required column 'link_type' for allowed_link_types filtering"
+        )
+
+    cols = ["uid", "ticket_key", "created_ms"] + (["link_type"] if has_link_type else [])
     email_links: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    for batch in links_pf.iter_batches(
-        batch_size=batch_size,
-        columns=["uid", "ticket_key", "created_ms"],
-    ):
+    for batch in links_pf.iter_batches(batch_size=batch_size, columns=cols):
         uids = batch.column(0).to_pylist()
         keys = batch.column(1).to_pylist()
         created_list = batch.column(2).to_pylist()
-        for uid, ticket_key, created_ms in zip(uids, keys, created_list, strict=True):
+        types_list = batch.column(3).to_pylist() if has_link_type else [None] * len(uids)
+        for uid, ticket_key, created_ms, lt_raw in zip(
+            uids, keys, created_list, types_list, strict=True
+        ):
             if uid is None or ticket_key is None or created_ms is None:
+                continue
+            if has_link_type and (lt_raw is None or str(lt_raw) not in allowed_set):
                 continue
             row_idx = key_to_idx.get(str(ticket_key).upper())
             if row_idx is not None:
@@ -359,6 +376,7 @@ def _compute_g2_train_audit(
     split_eras: Sequence[str],
     y_col: Sequence[int | None],
     feature_cols: dict[str, Sequence[Any]],
+    allowed_link_types: Sequence[str] = VALID_LINK_TYPES,
 ) -> dict[str, Any]:
     """Summarize strictly train-era label/feature diagnostics plus label-free era row counts."""
     n_total = len(split_eras)
@@ -453,6 +471,7 @@ def _compute_g2_train_audit(
             "vader": list(VADER_FEATURES),
             "roberta": list(ROBERTA_FEATURES),
         },
+        "allowed_link_types": list(allowed_link_types),
         "std_ddof": 0,
         "test_labels_preserved_null": True,
     }
@@ -520,7 +539,13 @@ def build_features(
         key_to_idx[key_val] = idx
         t0_by_idx[idx] = t0_val
 
-    email_links_by_uid = _load_email_links(links_file, key_to_idx, batch_size=batch_size)
+    allowed_link_types = study_cfg.linking.allowed_link_types
+    email_links_by_uid = _load_email_links(
+        links_file,
+        key_to_idx,
+        allowed_link_types=allowed_link_types,
+        batch_size=batch_size,
+    )
     issue_msgs, needed_uids = _collect_pre_t0_messages(
         texts_file,
         key_to_idx=key_to_idx,
@@ -657,6 +682,7 @@ def build_features(
         split_eras=[str(e) for e in meta_cols["split_era"]],
         y_col=label_cols["y"],
         feature_cols=combined_feature_cols,
+        allowed_link_types=allowed_link_types,
     )
     _write_json_atomic(audit_file, audit_payload)
 
