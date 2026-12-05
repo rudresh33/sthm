@@ -229,6 +229,23 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     assert "hidden" in (min_parser.elements_by_id["note-toggle-btn"].get("class") or "")
     assert "hidden" in (min_parser.elements_by_id["unsure-btn"].get("class") or "")
 
+    # Verify note hints, display toggles, card-body scroll, and resize listener
+    sent_note_hint = "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
+    links_note_hint = (
+        "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
+    )
+    assert sent_note_hint in html_a
+    assert links_note_hint not in html_a
+    assert links_note_hint in link_html
+    assert sent_note_hint not in link_html
+    assert "pill-toggle" not in (link_parser.elements_by_id["pref-auto-advance"].get("class") or "")
+    assert "pill-toggle" not in (
+        link_parser.elements_by_id["pref-rest-reminders"].get("class") or ""
+    )
+    assert 'msgInner.querySelector("mark.key-mark")' in link_html
+    assert "cardBody.scrollTo" in link_html
+    assert 'window.addEventListener("resize", renderFiltersAndRibbon)' in link_html
+
 
 def test_adversarial_escaping_and_demo_renders(tmp_path: Path) -> None:
     adv_text = (

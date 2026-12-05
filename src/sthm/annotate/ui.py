@@ -377,6 +377,11 @@ def _assemble_html(payload: dict[str, Any]) -> str:
     shortcut_rows_html = _render_shortcuts_rows(mode)
     unsure_cls = "pill pill-toggle" if has_unsure else "pill pill-toggle hidden"
     note_btn_cls = "pill" if has_note else "pill hidden"
+    note_hint = (
+        "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
+        if mode == "sentiment"
+        else "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
+    )
     data_json = _json_for_html_script(payload)
 
     ribbon_segments = "\n".join(
@@ -555,7 +560,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
                   {reason_pills_html}
                   <button type="button" id="note-toggle-btn" class="{note_btn_cls}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>
-                    <span>+ Note</span>
+                    <span id="note-toggle-label">+ Note</span>
                     <span class="keycap">/</span>
                   </button>
                 </div>
@@ -580,7 +585,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
                 <textarea id="note-input" class="note-input" maxlength="140"
                   placeholder="Optional note (max 140 chars; Esc for shortcuts)"></textarea>
                 <div class="note-hint">
-                  <span>Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5).</span>
+                  <span>{note_hint}</span>
                   <span id="note-count">0 / 140</span>
                 </div>
               </div>
@@ -667,16 +672,16 @@ def _assemble_html(payload: dict[str, Any]) -> str:
             Move to next unlabeled 700ms after labeling
           </div>
         </div>
-        <button type="button" id="pref-auto-advance" class="pill pill-toggle"
-          aria-pressed="false">Off / On</button>
+        <button type="button" id="pref-auto-advance" class="pill"
+          aria-pressed="false">Off</button>
       </div>
       <div class="toggle-row">
         <div>
           <div style="font-weight:600;font-size:13px;">Rest reminders</div>
           <div style="font-size:12px;color:var(--muted);">Gentle nudge after 20 minutes</div>
         </div>
-        <button type="button" id="pref-rest-reminders" class="pill pill-toggle"
-          aria-pressed="true">Off / On</button>
+        <button type="button" id="pref-rest-reminders" class="pill pill-primary"
+          aria-pressed="true">On</button>
       </div>
     </div>
   </div>

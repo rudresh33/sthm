@@ -2380,15 +2380,26 @@ UI_JS = r"""
     }
 
     var cardBody = document.getElementById("card-body");
+    cardBody.scrollTop = 0;
     if (dataset.mode === "links") {
-      var firstMark = card.querySelector("mark.key-mark");
-      if (firstMark && typeof firstMark.scrollIntoView === "function") {
-        firstMark.scrollIntoView({ block: "center", behavior: "smooth" });
-      } else {
-        cardBody.scrollTop = 0;
+      var firstMark = msgInner.querySelector("mark.key-mark");
+      if (firstMark) {
+        var markRect = firstMark.getBoundingClientRect();
+        var bodyRect = cardBody.getBoundingClientRect();
+        var targetTop = Math.max(
+          0,
+          cardBody.scrollTop + (markRect.top - bodyRect.top) - cardBody.clientHeight * 0.35
+        );
+        var reduceMotion = Boolean(
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+        if (typeof cardBody.scrollTo === "function") {
+          cardBody.scrollTo({ top: targetTop, behavior: reduceMotion ? "auto" : "smooth" });
+        } else {
+          cardBody.scrollTop = targetTop;
+        }
       }
-    } else {
-      cardBody.scrollTop = 0;
     }
     requestAnimationFrame(updateScrollCues);
 
@@ -2415,6 +2426,7 @@ UI_JS = r"""
       noteInput.value = st.note || "";
       updateNoteCounter();
     }
+    updateNoteButtonState(st.note);
     if (!hasNoteCol && noteDrawer) {
       noteDrawer.classList.add("hidden");
     }
@@ -2662,6 +2674,14 @@ UI_JS = r"""
     renderCurrentCard(false, true);
   }
 
+  function updateNoteButtonState(noteText) {
+    var btn = document.getElementById("note-toggle-btn");
+    var lbl = document.getElementById("note-toggle-label");
+    var hasText = Boolean(String(noteText || "").trim());
+    if (btn) btn.classList.toggle("pill-accent", hasText);
+    if (lbl) lbl.textContent = hasText ? "Note (saved)" : "+ Note";
+  }
+
   function updateNoteCounter() {
     var noteInput = document.getElementById("note-input");
     var counter = document.getElementById("note-count");
@@ -2673,16 +2693,17 @@ UI_JS = r"""
   function goRelative(delta) {
     cancelAutoAdvance();
     var list = getFilteredIndices(activeFilter);
-    if (list.length === 0) return;
     var pos = list.indexOf(currentIndex);
-    if (delta > 0 && currentIndex === dataset.items.length - 1) {
-      var prog = Core.computeProgress(dataset.items, itemStates);
-      if (prog.unlabeled === 0) {
-        viewMode = "finish";
-        renderCurrentCard(false);
-        return;
-      }
+    if (
+      delta > 0 &&
+      Core.computeProgress(dataset.items, itemStates).unlabeled === 0 &&
+      (list.length === 0 || pos === list.length - 1)
+    ) {
+      viewMode = "finish";
+      renderCurrentCard(false);
+      return;
     }
+    if (list.length === 0) return;
     var nextPos = pos === -1 ? 0 : (pos + delta + list.length) % list.length;
     currentIndex = list[nextPos];
     persistState();
@@ -2816,9 +2837,19 @@ UI_JS = r"""
         b.setAttribute("aria-pressed", active ? "true" : "false");
       }
       var aa = document.getElementById("pref-auto-advance");
-      if (aa) aa.setAttribute("aria-pressed", prefs.auto_advance ? "true" : "false");
+      if (aa) {
+        var aaOn = Boolean(prefs.auto_advance);
+        aa.setAttribute("aria-pressed", aaOn ? "true" : "false");
+        aa.classList.toggle("pill-primary", aaOn);
+        aa.textContent = aaOn ? "On" : "Off";
+      }
       var rr = document.getElementById("pref-rest-reminders");
-      if (rr) rr.setAttribute("aria-pressed", prefs.rest_reminders ? "true" : "false");
+      if (rr) {
+        var rrOn = Boolean(prefs.rest_reminders);
+        rr.setAttribute("aria-pressed", rrOn ? "true" : "false");
+        rr.classList.toggle("pill-primary", rrOn);
+        rr.textContent = rrOn ? "On" : "Off";
+      }
     }
     sheet.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-pref]");
@@ -2982,6 +3013,7 @@ UI_JS = r"""
         var item = dataset.items[currentIndex];
         itemStates[item.uid].note = noteInput.value;
         updateNoteCounter();
+        updateNoteButtonState(noteInput.value);
         persistState();
       });
       noteInput.addEventListener("keydown", function (ev) {
@@ -3138,6 +3170,7 @@ UI_JS = r"""
     });
 
     document.addEventListener("mousemove", resetIdleFocus);
+    window.addEventListener("resize", renderFiltersAndRibbon);
     document.addEventListener("keydown", function (ev) {
       resetIdleFocus();
       if (isSheetOpen()) {
