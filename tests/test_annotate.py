@@ -1064,3 +1064,184 @@ def test_link_audit_eval_analytical_precision_wilson_and_c3_trigger(
             key_path=key_path,
             out_path=tmp_path / "artifacts" / "bad.json",
         )
+
+
+def test_link_audit_email_subject_lookup_and_render_html_determinism(tmp_path: Path) -> None:
+    import email.header
+
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_link_audit_fixture(tmp_path)
+
+    # Create synthetic mbox files covering RFC 2047 encoded words, folded headers,
+    # missing Subject, and > 300-char truncation.
+    mail_dir = tmp_path / "data" / "raw" / "mail" / "common-dev"
+    mail_dir.mkdir(parents=True, exist_ok=True)
+    encoded_subj = str(email.header.Header("Re: HADOOP-1 café check", "utf-8"))
+    long_subj = "S" * 350
+    mbox_messages = [
+        (
+            "From sender1@example.org Mon Jan 01 00:00:00 2024\n"
+            "Message-ID: <uid_subject_key_0@example.org>\n"
+            f"Subject: {encoded_subj}\n"
+            "\n"
+            "Body 0\n\n"
+        ),
+        (
+            "From sender2@example.org Mon Jan 01 00:00:00 2024\n"
+            "Message-ID: <uid_subject_key_1@example.org>\n"
+            "Subject: Folded first line\n"
+            "\tsecond part for HDFS-2\n"
+            "\n"
+            "Body 1\n\n"
+        ),
+        (
+            "From sender3@example.org Mon Jan 01 00:00:00 2024\n"
+            "Message-ID: <uid_body_key_0@example.org>\n"
+            f"Subject: {long_subj}\n"
+            "\n"
+            "Body 2\n\n"
+        ),
+        (
+            "From sender4@example.org Mon Jan 01 00:00:00 2024\n"
+            "Message-ID: <uid_body_key_1@example.org>\n"
+            "\n"
+            "Missing subject line\n\n"
+        ),
+    ]
+    (mail_dir / "2024-01.mbox").write_bytes("".join(mbox_messages).encode("utf-8"))
+
+    out_ui = tmp_path / "link_with_ui"
+    out_no_ui = tmp_path / "link_no_ui"
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_ui,
+        n_total=8,
+        mail_dir=tmp_path / "data" / "raw" / "mail",
+        render_html=True,
+        root=tmp_path,
+    )
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_no_ui,
+        n_total=8,
+        mail_dir=tmp_path / "data" / "raw" / "mail",
+        render_html=False,
+        root=tmp_path,
+    )
+
+    assert (out_ui / "link_audit_app.html").is_file()
+    assert not (out_no_ui / "link_audit_app.html").exists()
+    for fname in ("link_audit_sheet.csv", "link_audit_sheet.jsonl", "link_sample_key.jsonl"):
+        assert (out_ui / fname).read_bytes() == (out_no_ui / fname).read_bytes()
+
+    with (out_ui / "link_audit_sheet.csv").open("r", encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    by_uid = {r["uid"]: r for r in rows}
+    if "uid_subject_key_0" in by_uid:
+        assert by_uid["uid_subject_key_0"]["email_subject"] == "Re: HADOOP-1 caf\u00e9 check"
+    if "uid_subject_key_1" in by_uid:
+        assert (
+            by_uid["uid_subject_key_1"]["email_subject"]
+            == "Folded first line second part for HDFS-2"
+        )
+    if "uid_body_key_0" in by_uid:
+        assert len(by_uid["uid_body_key_0"]["email_subject"]) == 300
+        assert by_uid["uid_body_key_0"]["email_subject"] == "S" * 300
+    if "uid_body_key_1" in by_uid:
+        assert by_uid["uid_body_key_1"]["email_subject"] == ""
+
+    # Absent mail_dir falls back cleanly to "" for all email_subject values
+    out_missing_mail = tmp_path / "link_no_mail"
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_missing_mail,
+        n_total=8,
+        mail_dir=tmp_path / "does_not_exist",
+        render_html=False,
+        root=tmp_path,
+    )
+    with (out_missing_mail / "link_audit_sheet.csv").open("r", encoding="utf-8", newline="") as fh:
+        no_mail_rows = list(csv.DictReader(fh))
+    assert all(r["email_subject"] == "" for r in no_mail_rows)
+
+    # evaluate_link_audit accepts the new schema (with email_subject column)
+    for row in rows:
+        row["is_true_link"] = "true"
+        row["unsure"] = "0"
+    new_completed = tmp_path / "completed_new_schema.csv"
+    with new_completed.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+    rep_new = evaluate_link_audit(
+        sheet_path=new_completed,
+        key_path=out_ui / "link_sample_key.jsonl",
+        out_path=tmp_path / "artifacts" / "rep_new_schema.json",
+    )
+    assert rep_new["n_evaluated"] == 8
+    assert rep_new["stratum_weighted"]["precision"] == pytest.approx(1.0)
+
+
+def test_sample_annotation_sheets_render_html_determinism(tmp_path: Path) -> None:
+    from sthm.annotate.sample import sample_annotation_sheets
+
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_sampling_fixture(tmp_path)
+
+    out_ui = tmp_path / "sent_ui"
+    out_no_ui = tmp_path / "sent_no_ui"
+    sample_annotation_sheets(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        vader_path=fix["vader"],
+        roberta_path=fix["roberta"],
+        out_dir=out_ui,
+        n_total=6,
+        n_double=4,
+        n_calibration=2,
+        render_html=True,
+        root=tmp_path,
+    )
+    sample_annotation_sheets(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        vader_path=fix["vader"],
+        roberta_path=fix["roberta"],
+        out_dir=out_no_ui,
+        n_total=6,
+        n_double=4,
+        n_calibration=2,
+        render_html=False,
+        root=tmp_path,
+    )
+
+    assert (out_ui / "calibration_app.html").is_file()
+    assert (out_ui / "annotator_a1_app.html").is_file()
+    assert (out_ui / "annotator_a2_app.html").is_file()
+    assert not (out_no_ui / "annotator_a1_app.html").exists()
+
+    for fname in (
+        "main_blinded.csv",
+        "annotator_a1.csv",
+        "annotator_a2.csv",
+        "calibration_blinded.csv",
+        "sample_key.jsonl",
+    ):
+        assert (out_ui / fname).read_bytes() == (out_no_ui / fname).read_bytes()

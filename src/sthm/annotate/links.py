@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import email.header
+import email.parser
 import json
 import math
 import random
@@ -15,7 +17,11 @@ from sthm import __version__
 from sthm.config import StudyConfig
 from sthm.manifest import get_git_provenance
 from sthm.scoring.common import DEFAULT_MAX_CHARS, atomic_replace, truncate_scored_text
+from sthm.text.build import _list_mbox_files
+from sthm.text.mbox_stream import iter_mbox_messages
+from sthm.text.mime_clean import normalize_message_id, parse_email_message
 
+MAX_SUBJECT_CHARS: int = 300
 VALID_LINK_TYPES: tuple[str, ...] = ("subject_key", "body_key")
 VALID_LINK_TYPE_FILTERS: frozenset[str] = frozenset({"all", "subject_key", "body_key"})
 ALLOWED_LINK_ERAS: frozenset[str] = frozenset({"train", "val", "embargo"})
@@ -24,6 +30,7 @@ LINK_AUDIT_WORKSHEET_COLUMNS: tuple[str, ...] = (
     "uid",
     "ticket_key",
     "channel",
+    "email_subject",
     "scored_text",
     "is_true_link",
     "unsure",
@@ -122,6 +129,85 @@ def _load_excluded_link_pairs(exclude_key_path: Path) -> set[tuple[str, str]]:
     return excluded
 
 
+def _decode_subject_header(raw_subject: Any, *, max_chars: int = MAX_SUBJECT_CHARS) -> str:
+    """Decode RFC 2047 / folded Subject header, collapse whitespace, and truncate."""
+    if raw_subject is None:
+        return ""
+    text = str(raw_subject)
+    if not text:
+        return ""
+    parts: list[str] = []
+    try:
+        decoded_chunks = email.header.decode_header(text)
+    except (ValueError, UnicodeDecodeError):
+        decoded_chunks = [(text, None)]
+    for chunk, charset in decoded_chunks:
+        if isinstance(chunk, bytes):
+            encoding = charset or "utf-8"
+            try:
+                parts.append(chunk.decode(encoding, errors="replace"))
+            except (LookupError, UnicodeDecodeError):
+                parts.append(chunk.decode("utf-8", errors="replace"))
+        else:
+            parts.append(str(chunk))
+    collapsed = " ".join("".join(parts).split())
+    return collapsed[:max_chars]
+
+
+def _lookup_email_subjects(
+    source_ids_by_uid: dict[str, str],
+    mail_dir: Path | None,
+    *,
+    max_chars: int = MAX_SUBJECT_CHARS,
+) -> dict[str, str]:
+    """Stream .mbox archives and return Subject headers for requested source_ids only."""
+    if mail_dir is None or not mail_dir.is_dir() or not source_ids_by_uid:
+        return {}
+
+    remaining: dict[str, list[str]] = defaultdict(list)
+    for uid, source_id in source_ids_by_uid.items():
+        if source_id:
+            remaining[source_id].append(uid)
+    if not remaining:
+        return {}
+
+    mbox_files = _list_mbox_files(mail_dir)
+    if not mbox_files:
+        return {}
+
+    header_parser = email.parser.BytesHeaderParser()
+    need_fallback = any(sid.startswith("fallback:") for sid in remaining)
+    subjects_by_uid: dict[str, str] = {}
+
+    for _list_name, mbox_path in mbox_files:
+        if not remaining:
+            break
+        for raw_bytes in iter_mbox_messages(mbox_path):
+            if not remaining:
+                break
+            msg = header_parser.parsebytes(raw_bytes)
+            msg_id = normalize_message_id(msg.get("Message-ID"))
+            matched_sid: str | None = None
+            raw_subj = msg.get("Subject")
+            if msg_id is not None and msg_id in remaining:
+                matched_sid = msg_id
+            elif msg_id is None and need_fallback:
+                parsed = parse_email_message(raw_bytes)
+                if parsed.dedup_key in remaining:
+                    matched_sid = parsed.dedup_key
+                    if raw_subj is None:
+                        raw_subj = parsed.subject
+
+            if matched_sid is not None:
+                subject_str = _decode_subject_header(raw_subj, max_chars=max_chars)
+                for uid in remaining.pop(matched_sid):
+                    subjects_by_uid[uid] = subject_str
+                if need_fallback:
+                    need_fallback = any(sid.startswith("fallback:") for sid in remaining)
+
+    return subjects_by_uid
+
+
 def sample_link_audit(
     study_cfg: StudyConfig,
     *,
@@ -135,6 +221,8 @@ def sample_link_audit(
     allowed_eras: Sequence[str] | None = None,
     seed: int | None = None,
     max_chars: int = DEFAULT_MAX_CHARS,
+    mail_dir: Path | str | None = None,
+    render_html: bool = True,
     batch_size: int = 10_000,
     root: Path | str | None = None,
 ) -> dict[str, Any]:
@@ -287,10 +375,29 @@ def sample_link_audit(
     selected_uids = {item[0] for item in selected}
 
     scored_texts: dict[str, str] = {}
-    for batch in texts_pf.iter_batches(batch_size=batch_size, columns=["uid", "cleaned_text"]):
-        for uid_raw, text_raw in zip(
-            batch.column(0).to_pylist(),
-            batch.column(1).to_pylist(),
+    source_ids_by_uid: dict[str, str] = {}
+    text_schema_names = set(texts_pf.schema_arrow.names)
+    text_cols = ["uid", "cleaned_text"]
+    has_source_id = "source_id" in text_schema_names
+    has_channel_col = "channel" in text_schema_names
+    if has_source_id:
+        text_cols.append("source_id")
+    if has_channel_col:
+        text_cols.append("channel")
+
+    for batch in texts_pf.iter_batches(batch_size=batch_size, columns=text_cols):
+        uids_col = batch.column(0).to_pylist()
+        texts_col = batch.column(1).to_pylist()
+        col_idx = 2
+        src_col = batch.column(col_idx).to_pylist() if has_source_id else [None] * len(uids_col)
+        if has_source_id:
+            col_idx += 1
+        ch_col = batch.column(col_idx).to_pylist() if has_channel_col else ["email"] * len(uids_col)
+        for uid_raw, text_raw, src_raw, ch_raw in zip(
+            uids_col,
+            texts_col,
+            src_col,
+            ch_col,
             strict=True,
         ):
             if uid_raw is None:
@@ -299,10 +406,19 @@ def sample_link_audit(
             if uid in selected_uids:
                 raw_text = "" if text_raw is None else str(text_raw)
                 scored_texts[uid] = truncate_scored_text(raw_text, max_chars=max_chars)
+                if src_raw is not None and (ch_raw is None or str(ch_raw) == "email"):
+                    source_ids_by_uid[uid] = str(src_raw)
 
     missing_texts = len(selected_uids - scored_texts.keys())
     if missing_texts:
         raise ValueError(f"texts.parquet missing {missing_texts} selected link UIDs")
+
+    mail_root = Path(mail_dir) if mail_dir is not None else None
+    email_subjects = _lookup_email_subjects(
+        source_ids_by_uid,
+        mail_root,
+        max_chars=MAX_SUBJECT_CHARS,
+    )
 
     sheet_rows: list[dict[str, str]] = []
     key_rows: list[dict[str, Any]] = []
@@ -314,6 +430,7 @@ def sample_link_audit(
                 "uid": uid,
                 "ticket_key": ticket_key,
                 "channel": channel,
+                "email_subject": email_subjects.get(uid, ""),
                 "scored_text": scored_texts[uid],
                 "is_true_link": "",
                 "unsure": "",
@@ -341,6 +458,17 @@ def sample_link_audit(
     _write_jsonl_atomic(jsonl_path, sheet_rows)
     _write_jsonl_atomic(key_path, key_rows)
 
+    ui_html_path: Path | None = None
+    if render_html:
+        from sthm.annotate.ui import render_link_annotator_html
+
+        ui_html_path = target_dir / "link_audit_app.html"
+        render_link_annotator_html(
+            csv_path,
+            out_path=ui_html_path,
+            sheet_name="link_audit_sheet",
+        )
+
     git_root = Path(root).resolve() if root is not None else target_dir
     git_commit, _ = get_git_provenance(git_root)
     summary_payload: dict[str, Any] = {
@@ -364,6 +492,8 @@ def sample_link_audit(
         "sheet_csv_path": str(csv_path),
         "sheet_jsonl_path": str(jsonl_path),
     }
+    if ui_html_path is not None:
+        summary_payload["ui_app_path"] = str(ui_html_path)
     _write_json_atomic(summary_path, summary_payload)
     return summary_payload
 

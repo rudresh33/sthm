@@ -485,6 +485,7 @@ def _cmd_annotate_sample(args: argparse.Namespace) -> int:
         n_calibration=args.n_calibration,
         seed=args.seed,
         max_chars=args.max_chars,
+        render_html=not args.no_ui,
         batch_size=args.batch_size,
         root=root,
     )
@@ -565,6 +566,8 @@ def _cmd_annotate_links_sample(args: argparse.Namespace) -> int:
         ),
         seed=args.seed,
         max_chars=args.max_chars,
+        mail_dir=_resolve_path(args.mail_dir, root),
+        render_html=not args.no_ui,
         batch_size=args.batch_size,
         root=root,
     )
@@ -576,6 +579,55 @@ def _cmd_annotate_links_sample(args: argparse.Namespace) -> int:
         f"n_total={summary['n_total']} | "
         f"strata={strata_str} | "
         f"seed={summary['seed']}"
+    )
+    return 0
+
+
+def _cmd_annotate_ui(args: argparse.Namespace) -> int:
+    from sthm.annotate.ui import (
+        render_demo_annotator_html,
+        render_link_annotator_html,
+        render_sentiment_annotator_html,
+    )
+
+    root = Path(args.root).resolve()
+    out_path = _resolve_path(args.out, root)
+    try:
+        if args.demo:
+            res = render_demo_annotator_html(args.mode, out_path=out_path, title=args.title)
+        else:
+            if args.sheet is None:
+                print(
+                    "Error: --sheet is required unless --demo is specified.",
+                    file=sys.stderr,
+                )
+                return 2
+            sheet_path = _resolve_path(args.sheet, root)
+            sheet_name = sheet_path.stem
+            if args.mode == "sentiment":
+                res = render_sentiment_annotator_html(
+                    sheet_path,
+                    out_path=out_path,
+                    sheet_name=sheet_name,
+                    title=args.title,
+                )
+            else:
+                res = render_link_annotator_html(
+                    sheet_path,
+                    out_path=out_path,
+                    sheet_name=sheet_name,
+                    title=args.title,
+                )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    print(
+        "STHM annotate ui OK | "
+        f"out={res['out_path']} | "
+        f"mode={res['mode']} | "
+        f"n_items={res['n_items']} | "
+        f"hash={res['dataset_hash']}"
     )
     return 0
 
@@ -1024,6 +1076,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=10_000,
         help="Streaming parquet batch size (default 10000)",
     )
+    ann_sample.add_argument(
+        "--no-ui",
+        action="store_true",
+        help="Skip generating companion offline HTML annotator apps",
+    )
     ann_sample.add_argument("--root", default=".", help="Repository root for relative paths")
     ann_sample.set_defaults(func=_cmd_annotate_sample)
 
@@ -1130,6 +1187,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=10_000,
         help="Streaming parquet batch size (default 10000)",
     )
+    links_sample.add_argument(
+        "--mail-dir",
+        default="data/raw/mail",
+        help="Raw .mbox directory for email Subject lookup (optional; defaults to blank if absent)",
+    )
+    links_sample.add_argument(
+        "--no-ui",
+        action="store_true",
+        help="Skip generating companion offline HTML annotator app",
+    )
     links_sample.add_argument("--root", default=".", help="Repository root for relative paths")
     links_sample.set_defaults(func=_cmd_annotate_links_sample)
 
@@ -1155,6 +1222,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     links_eval.add_argument("--root", default=".", help="Repository root for relative paths")
     links_eval.set_defaults(func=_cmd_annotate_links_eval)
+
+    ann_ui = ann_sub.add_parser(
+        "ui",
+        help="Render a standalone offline HTML annotator app from a worksheet or demo",
+    )
+    ann_ui.add_argument(
+        "--sheet",
+        default=None,
+        help="Blinded CSV worksheet path (required unless --demo is set)",
+    )
+    ann_ui.add_argument(
+        "--mode",
+        required=True,
+        choices=["sentiment", "links"],
+        help="Annotation workflow mode",
+    )
+    ann_ui.add_argument("--out", required=True, help="Output HTML file path")
+    ann_ui.add_argument("--title", default=None, help="Optional HTML document title")
+    ann_ui.add_argument(
+        "--demo",
+        action="store_true",
+        help="Render synthetic demo worksheet instead of reading --sheet",
+    )
+    ann_ui.add_argument("--root", default=".", help="Repository root for relative paths")
+    ann_ui.set_defaults(func=_cmd_annotate_ui)
 
     # 7. study
     study_p = subparsers.add_parser("study", help="Run models, unlock test split, or build report")

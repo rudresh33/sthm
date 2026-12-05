@@ -1,0 +1,604 @@
+"""Offline tests for the self-contained HTML annotation UI, CSP, contrast, blinding, and core JS."""
+
+from __future__ import annotations
+
+import csv
+import html.parser
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sthm.annotate.links import LINK_AUDIT_WORKSHEET_COLUMNS
+from sthm.annotate.sample import BLINDED_WORKSHEET_COLUMNS
+from sthm.annotate.ui import (
+    CONTRAST_PAIRS,
+    CSP_POLICY,
+    DATA_PAYLOAD_KEYS,
+    DEFAULT_PREFS,
+    REASON_TAGS,
+    THEME_TOKENS,
+    contrast_ratio,
+    render_demo_annotator_html,
+    render_link_annotator_html,
+    render_sentiment_annotator_html,
+)
+from sthm.annotate.ui_assets import build_guide_html
+from sthm.cli import main
+
+_STHM_DATA_RE = re.compile(
+    r'(<script\s+type="application/json"\s+id="sthm-data">)(.*?)(</script>)',
+    re.DOTALL,
+)
+_STHM_CORE_RE = re.compile(r'<script\s+id="sthm-core">(.*?)</script>', re.DOTALL)
+
+_BANNED_LEAKAGE_WORDS = (
+    "link_type",
+    "subject_key",
+    "body_key",
+    "sample_key",
+    "link_sample_key",
+    "vader",
+    "roberta",
+    "train",
+    "val",
+    "test",
+    "embargo",
+)
+_BANNED_NETWORK_SUBSTRINGS = (
+    "http://",
+    "https://",
+    "fetch(",
+    "xmlhttprequest",
+    "websocket",
+    "sendbeacon",
+    "@import",
+    "<link",
+    "src=",
+)
+
+
+class _ScriptAndMetaParser(html.parser.HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.html_attrs: dict[str, str | None] = {}
+        self.meta_csp: list[str] = []
+        self.sthm_data_blocks: list[str] = []
+        self.roles: set[str] = set()
+        self.links: list[str] = []
+        self.elements_by_id: dict[str, dict[str, str | None]] = {}
+        self._in_data_script = False
+        self._data_chunks: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = dict(attrs)
+        if tag == "html":
+            self.html_attrs = attr_map
+        if "role" in attr_map and attr_map["role"]:
+            self.roles.add(attr_map["role"])
+        if tag == "a" and "href" in attr_map and attr_map["href"]:
+            self.links.append(attr_map["href"])
+        if "id" in attr_map and attr_map["id"]:
+            self.elements_by_id[attr_map["id"]] = attr_map
+        if tag == "meta" and attr_map.get("http-equiv", "").lower() == "content-security-policy":
+            self.meta_csp.append(attr_map.get("content") or "")
+        if (
+            tag == "script"
+            and attr_map.get("id") == "sthm-data"
+            and attr_map.get("type") == "application/json"
+        ):
+            self._in_data_script = True
+            self._data_chunks = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_data_script:
+            self._data_chunks.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._in_data_script:
+            self.sthm_data_blocks.append("".join(self._data_chunks))
+            self._in_data_script = False
+            self._data_chunks = []
+
+
+def _strip_data_block(html_text: str) -> str:
+    return _STHM_DATA_RE.sub(r"\1\3", html_text)
+
+
+def _assert_outside_data_clean(html_text: str) -> None:
+    assert html_text.isascii()
+    for dash in ("\u2013", "\u2014", "\u2212"):
+        assert dash not in html_text
+
+    outside = _strip_data_block(html_text)
+    outside_low = outside.lower()
+    for sub in _BANNED_NETWORK_SUBSTRINGS:
+        assert sub not in outside_low, f"Forbidden network substring outside sthm-data: {sub}"
+
+    for word in _BANNED_LEAKAGE_WORDS:
+        matches = re.findall(rf"\b{re.escape(word)}\b", outside, flags=re.IGNORECASE)
+        assert not matches, f"Forbidden leakage word outside sthm-data: {word}"
+
+
+def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) -> None:
+    sent_csv = tmp_path / "sent.csv"
+    with sent_csv.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(BLINDED_WORKSHEET_COLUMNS), lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(
+            {
+                "item_id": "ANN-0001",
+                "uid": "u_s1",
+                "channel": "email",
+                "scored_text": "Neutral report with https://example.org and train val words.",
+                "sentiment": "",
+                "unsure": "",
+                "note": "",
+            }
+        )
+
+    out_a = tmp_path / "sub" / "sent_a.html"
+    out_b = tmp_path / "sub" / "sent_b.html"
+    res_a = render_sentiment_annotator_html(sent_csv, out_path=out_a, sheet_name="annotator_a1")
+    res_b = render_sentiment_annotator_html(sent_csv, out_path=out_b, sheet_name="annotator_a1")
+    html_a = out_a.read_text(encoding="ascii")
+    assert html_a == out_b.read_text(encoding="ascii")
+    assert res_a["dataset_hash"] == res_b["dataset_hash"]
+    assert res_a["n_items"] == 1
+    assert res_a["is_demo"] is False
+
+    parser = _ScriptAndMetaParser()
+    parser.feed(html_a)
+    parser.close()
+    assert parser.html_attrs.get("lang") == "en"
+    assert parser.meta_csp == [CSP_POLICY]
+    assert len(parser.sthm_data_blocks) == 1
+    payload = json.loads(parser.sthm_data_blocks[0])
+    assert frozenset(payload.keys()) == DATA_PAYLOAD_KEYS
+    assert payload["columns"] == list(BLINDED_WORKSHEET_COLUMNS)
+    assert "reason" not in payload["columns"]
+    assert set(payload["items"][0].keys()).issubset(BLINDED_WORKSHEET_COLUMNS)
+    _assert_outside_data_clean(html_a)
+
+    # Extra unblinded fields supplied in mapping input must be stripped cleanly
+    leaky_rows: list[dict[str, Any]] = [
+        {
+            "item_id": "LNK-0001",
+            "uid": "u_l1",
+            "ticket_key": "HADOOP-42",
+            "channel": "email",
+            "email_subject": "Subject check",
+            "scored_text": "Discussing HADOOP-42 patch.",
+            "is_true_link": "",
+            "unsure": "",
+            "note": "",
+            "link_type": "subject_key",
+            "split_era": "val",
+            "roberta_polarity": "0.99",
+            "reason": "BULK",
+        }
+    ]
+    link_out = tmp_path / "link.html"
+    render_link_annotator_html(leaky_rows, out_path=link_out, sheet_name="link_audit_sheet")
+    link_html = link_out.read_text(encoding="ascii")
+    link_parser = _ScriptAndMetaParser()
+    link_parser.feed(link_html)
+    link_parser.close()
+    link_payload = json.loads(link_parser.sthm_data_blocks[0])
+    assert frozenset(link_payload.keys()) == DATA_PAYLOAD_KEYS
+    assert link_payload["columns"] == list(LINK_AUDIT_WORKSHEET_COLUMNS)
+    assert "reason" not in link_payload["columns"]
+    assert "link_type" not in link_payload["items"][0]
+    assert "split_era" not in link_payload["items"][0]
+    _assert_outside_data_clean(link_html)
+
+    # Link sheet missing both email_subject and note hides controls in columns contract
+    minimal_csv = tmp_path / "legacy_links.csv"
+    with minimal_csv.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=["item_id", "uid", "ticket_key", "channel", "scored_text", "is_true_link"],
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "item_id": "LNK-0001",
+                "uid": "u_leg1",
+                "ticket_key": "HADOOP-7",
+                "channel": "email",
+                "scored_text": "Patch for HADOOP-7 ready.",
+                "is_true_link": "",
+            }
+        )
+    min_out = tmp_path / "min_links.html"
+    render_link_annotator_html(minimal_csv, out_path=min_out, sheet_name="legacy")
+    min_html = min_out.read_text(encoding="ascii")
+    min_parser = _ScriptAndMetaParser()
+    min_parser.feed(min_html)
+    min_parser.close()
+    min_payload = json.loads(min_parser.sthm_data_blocks[0])
+    assert "email_subject" not in min_payload["columns"]
+    assert "note" not in min_payload["columns"]
+    assert "unsure" not in min_payload["columns"]
+    assert "data-tag=" not in min_html
+    assert "hidden" in (min_parser.elements_by_id["note-toggle-btn"].get("class") or "")
+    assert "hidden" in (min_parser.elements_by_id["unsure-btn"].get("class") or "")
+
+
+def test_adversarial_escaping_and_demo_renders(tmp_path: Path) -> None:
+    adv_text = (
+        "Breakout </script><!-- hi --> &amp; line\u2028sep \U0001f642\n"
+        "Em\u2014dash and en\u2013dash CRLF next:\r\n"
+        + ("A" * 1950)
+        + "\n"
+        + "\n".join(f"Line {i}" for i in range(1, 69))
+    )
+    adv_rows = [
+        {
+            "item_id": "ANN-0001",
+            "uid": "u_adv",
+            "channel": "jira_comment",
+            "scored_text": adv_text,
+            "sentiment": "",
+            "unsure": "",
+            "note": "",
+        }
+    ]
+    out_html = tmp_path / "adv.html"
+    render_sentiment_annotator_html(adv_rows, out_path=out_html, sheet_name="adv_sheet")
+    raw_html = out_html.read_text(encoding="ascii")
+    _assert_outside_data_clean(raw_html)
+    assert "</script>" not in _STHM_DATA_RE.search(raw_html).group(2)  # type: ignore[union-attr]
+
+    parser = _ScriptAndMetaParser()
+    parser.feed(raw_html)
+    parser.close()
+    payload = json.loads(parser.sthm_data_blocks[0])
+    assert payload["items"][0]["scored_text"] == adv_text
+
+    # Render both synthetic demo modes and check hygiene + network scans
+    demo_sent = tmp_path / "demo_sent.html"
+    demo_links = tmp_path / "demo_links.html"
+    res_s = render_demo_annotator_html("sentiment", out_path=demo_sent)
+    res_l = render_demo_annotator_html("links", out_path=demo_links)
+    assert res_s["is_demo"] is True and res_s["n_items"] >= 10
+    assert res_l["is_demo"] is True and res_l["n_items"] >= 8
+    _assert_outside_data_clean(demo_sent.read_text(encoding="ascii"))
+    _assert_outside_data_clean(demo_links.read_text(encoding="ascii"))
+
+
+def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
+    for theme_name, tok in THEME_TOKENS.items():
+        for fg_key, bg_key, min_ratio in CONTRAST_PAIRS:
+            ratio = contrast_ratio(tok[fg_key], tok[bg_key])
+            assert ratio >= min_ratio, (
+                f"Theme {theme_name!r} failed {fg_key}/{bg_key}: {ratio:.2f} < {min_ratio}"
+            )
+
+    assert DEFAULT_PREFS["auto_advance"] is False
+
+    out_s = tmp_path / "s_guard.html"
+    render_demo_annotator_html("sentiment", out_path=out_s)
+    html_s = out_s.read_text(encoding="ascii")
+
+    assert "prefers-reduced-motion" in html_s
+    assert "forced-colors" in html_s
+    assert 'lang="en"' in html_s
+    assert 'href="#main-card"' in html_s
+
+    parser = _ScriptAndMetaParser()
+    parser.feed(html_s)
+    parser.close()
+    for req_role in ("tablist", "radiogroup", "progressbar", "status"):
+        assert req_role in parser.roles
+    assert "#main-card" in parser.links
+
+    sent_guide = build_guide_html("sentiment")
+    for idx in range(1, 13):
+        assert f"R{idx}" in sent_guide
+    assert "technical vocabulary" in sent_guide.lower()
+    assert "frustration" in sent_guide.lower()
+
+    link_guide = build_guide_html("links")
+    for idx in range(1, 9):
+        assert f"L{idx}" in link_guide
+    for tag in REASON_TAGS:
+        assert tag in link_guide
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node executable not on PATH")
+def test_node_core_js_csv_highlight_notes_resume_and_storage(tmp_path: Path) -> None:
+    demo_links = tmp_path / "demo_links.html"
+    render_demo_annotator_html("links", out_path=demo_links)
+    raw_html = demo_links.read_text(encoding="ascii")
+    match = _STHM_CORE_RE.search(raw_html)
+    assert match is not None
+
+    core_js_path = tmp_path / "core.js"
+    core_js_path.write_text(match.group(1), encoding="utf-8", newline="\n")
+
+    # Tricky rows serialized by JS and verified against Python csv.DictReader (plus inverse)
+    tricky_rows = [
+        {
+            "item_id": "LNK-0001",
+            "uid": "u_1",
+            "ticket_key": "HADOOP-123",
+            "channel": "email",
+            "email_subject": 'Re: "Quoted, subject" check',
+            "scored_text": 'Line A\nLine B, with comma and "quotes"\r\nand caf\u00e9',
+            "is_true_link": "true",
+            "unsure": "0",
+            "note": "[BULK] [QUOTED] Keep [CODE] in middle",
+        },
+        {
+            "item_id": "LNK-0002",
+            "uid": "u_2",
+            "ticket_key": "HADOOP-456",
+            "channel": "email",
+            "email_subject": "",
+            "scored_text": "Simple body.",
+            "is_true_link": "false",
+            "unsure": "1",
+            "note": "",
+        },
+    ]
+
+    py_csv_path = tmp_path / "py_roundtrip.csv"
+    with py_csv_path.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+        )
+        writer.writeheader()
+        writer.writerows(tricky_rows)
+    py_csv_with_bom = py_csv_path.read_text(encoding="utf-8")
+
+    js_runner = tmp_path / "run_checks.js"
+    js_runner.write_text(
+        """
+const assert = require("assert");
+const fs = require("fs");
+const Core = require(process.argv[2]);
+const pyCsv = fs.readFileSync(process.argv[3], "utf8");
+const expectedRows = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
+const cols = JSON.parse(fs.readFileSync(process.argv[5], "utf8"));
+
+// 1. Parse Python-written UTF-8-BOM CSV cleanly
+const parsedFromPy = Core.parseCsv(pyCsv);
+assert.deepStrictEqual(parsedFromPy.headers, cols);
+assert.strictEqual(parsedFromPy.rows.length, expectedRows.length);
+assert.strictEqual(parsedFromPy.rows[0].email_subject, expectedRows[0].email_subject);
+assert.strictEqual(parsedFromPy.rows[0].scored_text, expectedRows[0].scored_text);
+
+// 2. Serialize to strict CRLF RFC 4180 CSV and emit for Python verification
+const serialized = Core.serializeCsv(cols, expectedRows);
+assert.ok(serialized.indexOf("\\r\\n") !== -1);
+fs.writeFileSync(process.argv[6], serialized, "utf8");
+
+// 3. Ticket-key highlight boundaries + regex metacharacters + case-insensitive
+const h1 = Core.splitTicketMatches(
+  "See HADOOP-123, HADOOP-1234, MYHADOOP-123, and hadoop-123:",
+  "HADOOP-123"
+);
+assert.strictEqual(h1.count, 2);
+const matchedPieces = h1.segments.filter((s) => s.match).map((s) => s.text);
+assert.deepStrictEqual(matchedPieces, ["HADOOP-123", "hadoop-123"]);
+
+const hMeta = Core.splitTicketMatches("Check C++ (PROJ+1.2) vs PROJ+1.20", "PROJ+1.2");
+assert.strictEqual(hMeta.count, 1);
+
+// 4. Note tags round-trip preserving non-leading [brackets] and later [BULK]
+const n1 = Core.parseNoteTags("[QUOTED] [BULK] free [CODE] then [BULK] end");
+assert.deepStrictEqual(n1.tags, ["BULK", "QUOTED"]);
+assert.strictEqual(n1.freeText, "free [CODE] then [BULK] end");
+assert.strictEqual(
+  Core.composeNoteTags(n1.tags, n1.freeText),
+  "[BULK] [QUOTED] free [CODE] then [BULK] end"
+);
+const nPlain = Core.parseNoteTags("Note starting with [CODE] plain");
+assert.deepStrictEqual(nPlain.tags, []);
+assert.strictEqual(nPlain.freeText, "Note starting with [CODE] plain");
+
+// 5. Resume merge fills blanks and detects conflicts
+const ds = {
+  mode: "links",
+  columns: cols,
+  reason_tags: Core.DEFAULT_REASON_TAGS,
+  items: expectedRows
+};
+const curStates = {
+  u_1: { label: "false", unsure: "0", tags: [], note: "" },
+  u_2: { label: "", unsure: "", tags: [], note: "" }
+};
+const merged = Core.mergeResumeCsv(ds, curStates, serialized);
+assert.strictEqual(merged.ok, true);
+assert.strictEqual(merged.conflictCount, 1);
+assert.strictEqual(merged.filledCount, 1);
+assert.strictEqual(merged.fillBlanksStates.u_1.label, "false");
+assert.strictEqual(merged.fillBlanksStates.u_2.label, "false");
+assert.strictEqual(merged.useCsvStates.u_1.label, "true");
+assert.deepStrictEqual(merged.useCsvStates.u_1.tags, ["BULK", "QUOTED"]);
+assert.strictEqual(merged.useCsvStates.u_1.note, "Keep [CODE] in middle");
+
+const badMerge = Core.mergeResumeCsv(ds, curStates, "uid,is_true_link\\nunknown_uid,true\\n");
+assert.strictEqual(badMerge.ok, false);
+
+// 6. Throw-safe storage adapter
+const throwingStore = Core.createStorageAdapter(function () {
+  return {
+    getItem: function () { throw new Error("SecurityError"); },
+    setItem: function () { throw new Error("QuotaExceededError"); },
+    removeItem: function () { throw new Error("SecurityError"); }
+  };
+});
+assert.strictEqual(throwingStore.get("k").ok, false);
+assert.strictEqual(throwingStore.set("k", "v").ok, false);
+assert.strictEqual(throwingStore.remove("k").ok, false);
+const getterThrows = Core.createStorageAdapter(function () { throw new Error("blocked"); });
+assert.strictEqual(getterThrows.get("k").ok, false);
+console.log("NODE_CORE_OK");
+""",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    expected_json = tmp_path / "expected_rows.json"
+    expected_json.write_text(json.dumps(tricky_rows), encoding="utf-8", newline="\n")
+    cols_json = tmp_path / "cols.json"
+    cols_json.write_text(
+        json.dumps(list(LINK_AUDIT_WORKSHEET_COLUMNS)), encoding="utf-8", newline="\n"
+    )
+    js_csv_out = tmp_path / "js_serialized.csv"
+
+    proc = subprocess.run(
+        [
+            "node",
+            str(js_runner),
+            str(core_js_path),
+            str(py_csv_path),
+            str(expected_json),
+            str(cols_json),
+            str(js_csv_out),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Node test failed: {proc.stderr}\n{proc.stdout}"
+    assert "NODE_CORE_OK" in proc.stdout
+    assert len(py_csv_with_bom) > 0
+
+    with js_csv_out.open("r", encoding="utf-8", newline="") as fh:
+        roundtrip_rows = list(csv.DictReader(fh))
+    assert roundtrip_rows == tricky_rows
+
+
+def test_annotate_ui_cli_and_error_safety(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sentinel = "SENTINEL_CELL_TEXT_DO_NOT_ECHO"
+    csv_path = tmp_path / "sheet.csv"
+    with csv_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(BLINDED_WORKSHEET_COLUMNS), lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(
+            {
+                "item_id": "A1-0001",
+                "uid": "u_cli",
+                "channel": "email",
+                "scored_text": sentinel,
+                "sentiment": "",
+                "unsure": "",
+                "note": "",
+            }
+        )
+
+    out_html = tmp_path / "out_ui.html"
+    rc = main(
+        [
+            "annotate",
+            "ui",
+            "--sheet",
+            str(csv_path),
+            "--mode",
+            "sentiment",
+            "--out",
+            str(out_html),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc == 0
+    cap = capsys.readouterr()
+    assert "STHM annotate ui OK" in cap.out
+    assert sentinel not in cap.out
+    assert sentinel not in cap.err
+    assert out_html.is_file()
+
+    demo_out = tmp_path / "demo_cli.html"
+    rc_demo = main(
+        [
+            "annotate",
+            "ui",
+            "--demo",
+            "--mode",
+            "links",
+            "--out",
+            str(demo_out),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc_demo == 0
+    assert demo_out.is_file()
+
+    # Missing sheet fails cleanly with exit code 2
+    rc_missing = main(
+        [
+            "annotate",
+            "ui",
+            "--sheet",
+            str(tmp_path / "missing.csv"),
+            "--mode",
+            "sentiment",
+            "--out",
+            str(tmp_path / "never.html"),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc_missing == 2
+
+    # Bad label header / malformed sheet fails without echoing cell text
+    bad_csv = tmp_path / "bad_sheet.csv"
+    bad_csv.write_text(f"uid,scored_text\nu_bad,{sentinel}\n", encoding="utf-8", newline="\n")
+    rc_bad = main(
+        [
+            "annotate",
+            "ui",
+            "--sheet",
+            str(bad_csv),
+            "--mode",
+            "sentiment",
+            "--out",
+            str(tmp_path / "never2.html"),
+            "--root",
+            str(tmp_path),
+        ]
+    )
+    assert rc_bad == 2
+    bad_cap = capsys.readouterr()
+    assert sentinel not in bad_cap.out
+    assert sentinel not in bad_cap.err
+
+    # Invalid mode fails cleanly in CLI parser and Python API without echoing text
+    with pytest.raises(SystemExit) as exc_info:
+        main(
+            [
+                "annotate",
+                "ui",
+                "--demo",
+                "--mode",
+                "invalid_mode",
+                "--out",
+                str(tmp_path / "never3.html"),
+            ]
+        )
+    assert exc_info.value.code == 2
+    with pytest.raises(ValueError, match="Unsupported demo mode"):
+        render_demo_annotator_html("invalid_mode", out_path=tmp_path / "never4.html")
+
+
+def test_src_and_tests_contain_zero_dashes() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    forbidden = ("\u2013", "\u2014", "\u2212")
+    for folder in (repo_root / "src", repo_root / "tests"):
+        for py_file in folder.rglob("*.py"):
+            content = py_file.read_text(encoding="utf-8")
+            for ch in forbidden:
+                assert ch not in content, f"Forbidden dash U+{ord(ch):04X} found in {py_file}"

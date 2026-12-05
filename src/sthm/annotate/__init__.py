@@ -18,12 +18,23 @@ from sthm.annotate.links import (
     sample_link_audit,
 )
 from sthm.annotate.sample import BLINDED_WORKSHEET_COLUMNS, sample_annotation_sheets
+from sthm.annotate.ui import (
+    CONTRAST_PAIRS,
+    DATA_PAYLOAD_KEYS,
+    THEME_TOKENS,
+    render_demo_annotator_html,
+    render_link_annotator_html,
+    render_sentiment_annotator_html,
+)
 
 __all__ = [
     "BLINDED_WORKSHEET_COLUMNS",
     "C3_PRECISION_THRESHOLD",
     "CLASSES",
+    "CONTRAST_PAIRS",
+    "DATA_PAYLOAD_KEYS",
     "LINK_AUDIT_WORKSHEET_COLUMNS",
+    "THEME_TOKENS",
     "compute_classification_metrics",
     "compute_cohen_kappa",
     "compute_confusion_matrix",
@@ -31,6 +42,9 @@ __all__ = [
     "compute_krippendorff_alpha",
     "evaluate_irr",
     "evaluate_link_audit",
+    "render_demo_annotator_html",
+    "render_link_annotator_html",
+    "render_sentiment_annotator_html",
     "sample_annotation_sheets",
     "sample_link_audit",
 ]
