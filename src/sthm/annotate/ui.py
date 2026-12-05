@@ -11,7 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from sthm.annotate.irr import CLASSES
-from sthm.annotate.links import LINK_AUDIT_WORKSHEET_COLUMNS
+from sthm.annotate.links import (
+    LINK_AUDIT_WORKSHEET_COLUMNS,
+    LINK_REASON_CODES,
+    make_link_id,
+)
 from sthm.annotate.sample import BLINDED_WORKSHEET_COLUMNS
 from sthm.annotate.ui_assets import CORE_JS, SVG_SPRITE, UI_JS, build_guide_html, build_theme_css
 from sthm.scoring.common import atomic_replace
@@ -26,7 +30,18 @@ CSP_POLICY: str = (
     "script-src 'unsafe-inline'"
 )
 
-REASON_TAGS: tuple[str, ...] = ("SUBSTANTIVE", "BULK", "QUOTED", "PASSING", "OTHER")
+REASON_TAGS: tuple[str, ...] = LINK_REASON_CODES
+LEGACY_REASON_TAGS: tuple[str, ...] = ("SUBSTANTIVE", "BULK", "QUOTED", "PASSING", "OTHER")
+_REASON_SHORTCUTS: dict[str, str] = {
+    "SUBSTANTIVE": "S",
+    "BOT": "A",
+    "KEY": "K",
+    "QUOTED": "Q",
+    "HIJACK": "H",
+    "BULK": "B",
+    "PASSING": "P",
+    "OTHER": "O",
+}
 
 DATA_PAYLOAD_KEYS: frozenset[str] = frozenset(
     {
@@ -208,6 +223,7 @@ def _json_for_html_script(payload: Mapping[str, Any]) -> str:
 def _load_worksheet_input(
     source: Path | str | Sequence[Mapping[str, Any]],
     *,
+    mode: str,
     allowed_columns: tuple[str, ...],
     required_columns: tuple[str, ...],
     default_filename: str,
@@ -242,17 +258,43 @@ def _load_worksheet_input(
     missing_req = [col for col in required_columns if col not in field_set]
     if missing_req:
         raise ValueError(f"Worksheet missing required columns: {missing_req}")
+    if mode == "links" and "email_body" not in field_set and "scored_text" not in field_set:
+        raise ValueError("Worksheet missing required body column ('email_body' or 'scored_text')")
 
-    columns = tuple(col for col in allowed_columns if col in field_set)
+    if mode == "links" and "email_body" not in field_set and "scored_text" in field_set:
+        col_order = ["scored_text" if col == "email_body" else col for col in allowed_columns]
+        columns = tuple(col for col in col_order if col in field_set)
+    else:
+        columns = tuple(col for col in allowed_columns if col in field_set)
+
+    has_item_id = "item_id" in columns
+    has_link_id = "link_id" in columns
     sanitized_rows: list[dict[str, str]] = []
-    seen_uids: set[str] = set()
+    seen_keys: set[str] = set()
     for row_idx, raw_row in enumerate(raw_rows):
         uid_val = str(raw_row.get("uid") or "").strip()
         if not uid_val:
             raise ValueError(f"Worksheet row {row_idx} is missing required column 'uid'")
-        if uid_val in seen_uids:
-            raise ValueError(f"Duplicate 'uid' detected at worksheet row {row_idx}")
-        seen_uids.add(uid_val)
+
+        if has_item_id:
+            row_key = str(raw_row.get("item_id") or "").strip()
+            key_col_name = "item_id"
+        elif has_link_id:
+            row_key = str(raw_row.get("link_id") or "").strip()
+            key_col_name = "link_id"
+        elif mode == "links":
+            tkey = str(raw_row.get("ticket_key") or "").strip().upper()
+            row_key = f"{uid_val}|{tkey}"
+            key_col_name = "uid+ticket_key"
+        else:
+            row_key = uid_val
+            key_col_name = "uid"
+
+        if not row_key:
+            raise ValueError(f"Worksheet row {row_idx} is missing required column {key_col_name!r}")
+        if row_key in seen_keys:
+            raise ValueError(f"Duplicate {key_col_name!r} detected at worksheet row {row_idx}")
+        seen_keys.add(row_key)
         sanitized_rows.append(
             {
                 col: ("" if raw_row.get(col) is None else str(raw_row.get(col, "")))
@@ -294,31 +336,46 @@ def _render_label_buttons_html(label_options: Sequence[Mapping[str, str]]) -> st
     return "\n".join(parts)
 
 
-def _render_reason_pills_html(mode: str, *, has_note: bool) -> str:
-    if mode != "links" or not has_note:
+def _render_reason_pills_html(
+    mode: str,
+    *,
+    has_reason_code: bool,
+    has_note: bool,
+) -> str:
+    if mode != "links":
         return '<div id="reason-tags-row" class="hidden"></div>'
-    pills: list[str] = [
-        '<div id="reason-tags-row" class="secondary-left" '
-        'role="group" aria-label="Link reason tags">'
-    ]
-    shortcuts = {
-        "SUBSTANTIVE": "S",
-        "BULK": "B",
-        "QUOTED": "Q",
-        "PASSING": "P",
-        "OTHER": "O",
-    }
-    for tag in REASON_TAGS:
-        kcap = shortcuts[tag]
-        pills.append(
-            f'<button type="button" class="pill pill-reason" aria-pressed="false" data-tag="{tag}">'
-            f'<span>{tag}</span><span class="keycap">{kcap}</span></button>'
-        )
-    pills.append("</div>")
-    return "\n".join(pills)
+    if has_reason_code:
+        pills = [
+            '<div id="reason-tags-row" class="secondary-left" '
+            'role="group" aria-label="Link reason codes">'
+        ]
+        for code in LINK_REASON_CODES:
+            kcap = _REASON_SHORTCUTS[code]
+            pills.append(
+                f'<button type="button" class="pill pill-reason" aria-pressed="false" '
+                f'data-reason="{code}">'
+                f'<span>{code}</span><span class="keycap">{kcap}</span></button>'
+            )
+        pills.append("</div>")
+        return "\n".join(pills)
+    if has_note:
+        pills = [
+            '<div id="reason-tags-row" class="secondary-left" '
+            'role="group" aria-label="Link reason tags">'
+        ]
+        for tag in LEGACY_REASON_TAGS:
+            kcap = _REASON_SHORTCUTS[tag]
+            pills.append(
+                f'<button type="button" class="pill pill-reason" aria-pressed="false" '
+                f'data-tag="{tag}">'
+                f'<span>{tag}</span><span class="keycap">{kcap}</span></button>'
+            )
+        pills.append("</div>")
+        return "\n".join(pills)
+    return '<div id="reason-tags-row" class="hidden"></div>'
 
 
-def _render_shortcuts_rows(mode: str) -> str:
+def _render_shortcuts_rows(mode: str, *, has_reason_code: bool = True) -> str:
     if mode == "sentiment":
         rows = [
             ("Negative", "1"),
@@ -336,15 +393,16 @@ def _render_shortcuts_rows(mode: str) -> str:
             ("Shortcuts & Resume", "?"),
         ]
     else:
+        reason_rows = (
+            [(f"{code} reason", _REASON_SHORTCUTS[code]) for code in LINK_REASON_CODES]
+            if has_reason_code
+            else [(f"{tag} reason pill", _REASON_SHORTCUTS[tag]) for tag in LEGACY_REASON_TAGS]
+        )
         rows = [
             ("Yes, true link", "Y"),
             ("No, false positive", "N"),
             ("Toggle Unsure", "U"),
-            ("SUBSTANTIVE reason pill", "S"),
-            ("BULK reason pill", "B"),
-            ("QUOTED reason pill", "Q"),
-            ("PASSING reason pill", "P"),
-            ("OTHER reason pill", "O"),
+            *reason_rows,
             ("Focus Note", "/"),
             ("Previous / Next item", "ArrowLeft / ArrowRight"),
             ("Next unlabeled", "Shift+ArrowRight"),
@@ -368,20 +426,30 @@ def _assemble_html(payload: dict[str, Any]) -> str:
     columns = set(payload["columns"])
     has_note = "note" in columns
     has_unsure = "unsure" in columns
+    has_reason_code = "reason_code" in columns
     page_title = html.escape(str(payload["title"]), quote=False)
     sheet_eyebrow = html.escape(str(payload["sheet_name"]), quote=False)
     css_text = build_theme_css(THEME_TOKENS)
     guide_html = build_guide_html(mode)
     label_buttons_html = _render_label_buttons_html(payload["label_options"])
-    reason_pills_html = _render_reason_pills_html(mode, has_note=has_note)
-    shortcut_rows_html = _render_shortcuts_rows(mode)
+    reason_pills_html = _render_reason_pills_html(
+        mode,
+        has_reason_code=has_reason_code,
+        has_note=has_note,
+    )
+    shortcut_rows_html = _render_shortcuts_rows(mode, has_reason_code=has_reason_code)
     unsure_cls = "pill pill-toggle" if has_unsure else "pill pill-toggle hidden"
     note_btn_cls = "pill" if has_note else "pill hidden"
-    note_hint = (
-        "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
-        if mode == "sentiment"
-        else "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
-    )
+    if mode == "sentiment":
+        note_hint = "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
+    elif has_reason_code:
+        note_hint = (
+            "Optional note for edge cases or context (reason code is saved in reason_code column)."
+        )
+    else:
+        note_hint = (
+            "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
+        )
     data_json = _json_for_html_script(payload)
 
     ribbon_segments = "\n".join(
@@ -533,6 +601,11 @@ def _assemble_html(payload: dict[str, Any]) -> str:
             </div>
 
             <article id="main-card" class="card" tabindex="-1">
+              <div id="ticket-context-pin" class="ticket-pin hidden">
+                <div class="eyebrow">Ticket</div>
+                <div id="ticket-title" class="ticket-title"></div>
+                <div id="ticket-desc" class="ticket-desc"></div>
+              </div>
               <div id="subject-pin" class="subject-pin hidden">
                 <div class="eyebrow">Subject</div>
                 <div id="subject-text" class="subject-text"></div>
@@ -828,7 +901,7 @@ def _render_annotator_html(
         reason_tags: list[str] = []
     else:
         allowed_cols = LINK_AUDIT_WORKSHEET_COLUMNS
-        required_cols = ("uid", "ticket_key", "scored_text", "is_true_link")
+        required_cols = ("uid", "ticket_key", "is_true_link")
         default_fname = f"{sheet_name}.csv"
         label_options = [
             {
@@ -846,14 +919,20 @@ def _render_annotator_html(
                 "icon": "icon-cross",
             },
         ]
-        reason_tags = list(REASON_TAGS)
 
     columns, items, detected_filename = _load_worksheet_input(
         source,
+        mode=mode,
         allowed_columns=allowed_cols,
         required_columns=required_cols,
         default_filename=default_fname,
     )
+    if mode == "sentiment":
+        reason_tags = []
+    elif "reason_code" in columns:
+        reason_tags = list(LINK_REASON_CODES)
+    else:
+        reason_tags = list(LEGACY_REASON_TAGS)
     resolved_filename = source_filename or detected_filename
     resolved_title = title or f"sthm - {sheet_name}"
 
@@ -997,86 +1076,125 @@ def build_demo_sentiment_rows() -> list[dict[str, str]]:
 
 
 def build_demo_link_rows() -> list[dict[str, str]]:
-    """Build a synthetic link-audit worksheet exercising highlight and Subject edge cases."""
+    """Build a synthetic canonical link-audit worksheet with duplicate-UID pairs."""
     rows_raw = [
         (
+            "demo_link_pair_1",
+            "YARN-6717",
+            "Make capacity scheduler leaf queue weight scaling explicit",
+            "Users configure relative queue weights without clear documentation on "
+            "effective min/max limits across nested partitions.",
+            "email",
+            "Re: [DISCUSS] Scheduler weights for YARN-6717 and MAPREDUCE-6902",
+            "In YARN-6717 we updated leaf queue scaling so partition percentages stay "
+            "monotonic under load.\n"
+            "Briefly touched MAPREDUCE-6902 as background for job prioritization.",
+        ),
+        (
+            "demo_link_pair_1",
+            "MAPREDUCE-6902",
+            "Expose map task priority hints in JobConf",
+            "Allow applications to pass integer priority hints to MRAppMaster.",
+            "email",
+            "Re: [DISCUSS] Scheduler weights for YARN-6717 and MAPREDUCE-6902",
+            "In YARN-6717 we updated leaf queue scaling so partition percentages stay "
+            "monotonic under load.\n"
+            "Briefly touched MAPREDUCE-6902 as background for job prioritization.",
+        ),
+        (
+            "demo_link_pair_2",
             "HADOOP-123",
+            "Reduce lock hold time inside Configuration reload",
+            "Hold reader lock only when swapping parsed property tables in memory.",
             "email",
             "Re: HADOOP-123 lock contention benchmark on 200 threads",
             "Benchmarked the v2 patch on HADOOP-123 and latency dropped cleanly.\n"
             "Do not confuse with HADOOP-1234 or MYHADOOP-123 in related notes.",
         ),
         (
-            "HADOOP-456",
+            "demo_link_pair_2",
+            "HADOOP-124",
+            "Add reload metric counter for Configuration updates",
+            None,
             "email",
-            "",
-            "No subject line above. Saw a similar symptom in hadoop-456: worth comparing notes.\n"
-            "See also https://issues.example.org/browse/HADOOP-456 and fetch(docs) helper.",
+            "Re: HADOOP-123 lock contention benchmark on 200 threads",
+            "Benchmarked the v2 patch on HADOOP-123 and latency dropped cleanly.\n"
+            "We saw a related counter issue in HADOOP-124 last year as precedent.",
         ),
         (
-            "YARN-789",
-            "email",
-            "[VOTE] Release candidate RC0 summary",
-            "Included issues: HDFS-101, MAPREDUCE-202, YARN-789, YARN-790, HADOOP-105.\n"
-            "Bulk list only with zero per-ticket prose.",
-        ),
-        (
+            "demo_link_pair_3",
             "HDFS-321",
+            "Fix DataNode block scanner checksum log throttle",
+            "Limit noisy warn logs when scanning slow spinning disks.",
             "email",
             "Re: HDFS-321 checksum failure",
             "Community meetup shifts to Thursday\u2014please reply with dietary notes.\r\n"
             "Literal </script> <!-- safe --> &amp; escaped properly.",
         ),
         (
+            "demo_link_pair_3",
+            "YARN-789",
+            "Avoid RM state-store double write on recovery",
+            "Skip redundant znode update during standby failover.",
+            "email",
+            "Re: HDFS-321 checksum failure",
+            "Included issues in RC summary: HDFS-101, MAPREDUCE-202, YARN-789, YARN-790.",
+        ),
+        (
+            "demo_link_single_4",
+            "HADOOP-456",
+            "Improve retry backoff logging in RPC client",
+            "Log elapsed wait interval cleanly at debug level.",
+            "email",
+            "",
+            "No subject line above. Saw a similar symptom in hadoop-456: worth comparing.\n"
+            "See https://issues.example.org/browse/HADOOP-456 and fetch(docs) helper.",
+        ),
+        (
+            "demo_link_single_5",
             "HADOOP-900",
+            "Adjust socket buffer alignment in IPC server",
+            "Reduce GC pressure for medium-sized RPC payloads.",
             "email",
             "Pipeline metrics discussion for train and val windows",
             "\n".join(f"Line {i:02d}: normal status note." for i in range(1, 58))
             + "\nLate mention of HADOOP-900 with a concrete buffer patch proposal.",
         ),
         (
+            "demo_link_single_6",
             "MAPREDUCE-444",
+            "Harden shuffle fetcher timeout calculation",
+            "Clamp read timeout lower bound to five seconds.",
             "email",
             "Follow-up on MAPREDUCE-444 shuffle retry",
             "Tested patch v3 on MAPREDUCE-444; retry storm is resolved when timeout >= 5s.",
         ),
         (
-            "YARN-555",
-            "email",
-            "Nightly build note",
-            "Precedent only: analogous to YARN-555 from last spring.",
-        ),
-        (
-            "HDFS-666",
-            "email",
-            "Re: HDFS-666 block scanner throttle",
-            "Proposed lowering scan rate to 20 MB/s on spinning disks for HDFS-666.",
-        ),
-        (
-            "HADOOP-777",
-            "email",
-            "Quoted trace forwarding",
-            "Please see below for archive reference.\nTicket HADOOP-777 mentioned in footer only.",
-        ),
-        (
+            "demo_link_single_7",
             "YARN-888",
+            "Cap fair scheduler weight ratio across leaf queues",
+            "Prevent single queue starvation when weights span orders of magnitude.",
             "email",
             "Clarification on YARN-888 fair scheduler weights",
             "Can we cap weight ratios in YARN-888 before cutting the next release?",
         ),
     ]
     out: list[dict[str, str]] = []
-    for idx, (tkey, channel, subj, body) in enumerate(rows_raw, start=1):
+    for idx, (uid, tkey, title, desc, channel, subj, body) in enumerate(rows_raw, start=1):
         out.append(
             {
                 "item_id": f"DEMO-L-{idx:04d}",
-                "uid": f"demo_link_{idx:04d}",
+                "link_id": make_link_id(uid, tkey),
+                "uid": uid,
                 "ticket_key": tkey,
+                "ticket_title": title,
+                "ticket_description_excerpt": "" if desc is None else desc,
                 "channel": channel,
                 "email_subject": subj,
-                "scored_text": body,
+                "email_body": body,
                 "is_true_link": "",
                 "unsure": "",
+                "reason_code": "",
                 "note": "",
             }
         )

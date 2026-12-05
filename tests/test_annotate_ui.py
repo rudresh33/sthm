@@ -13,7 +13,11 @@ from typing import Any
 
 import pytest
 
-from sthm.annotate.links import LINK_AUDIT_WORKSHEET_COLUMNS
+from sthm.annotate.links import (
+    LINK_AUDIT_WORKSHEET_COLUMNS,
+    LINK_NO_DEFINITE_REASON_CODES,
+    make_link_id,
+)
 from sthm.annotate.sample import BLINDED_WORKSHEET_COLUMNS
 from sthm.annotate.ui import (
     CONTRAST_PAIRS,
@@ -164,23 +168,42 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     assert set(payload["items"][0].keys()).issubset(BLINDED_WORKSHEET_COLUMNS)
     _assert_outside_data_clean(html_a)
 
-    # Extra unblinded fields supplied in mapping input must be stripped cleanly
+    # Canonical link schema with duplicate uids, unblinded extra columns stripped
     leaky_rows: list[dict[str, Any]] = [
         {
             "item_id": "LNK-0001",
-            "uid": "u_l1",
-            "ticket_key": "HADOOP-42",
+            "link_id": make_link_id("u_shared", "YARN-6717"),
+            "uid": "u_shared",
+            "ticket_key": "YARN-6717",
+            "ticket_title": "Queue weight scaling",
+            "ticket_description_excerpt": "Details for YARN-6717.",
             "channel": "email",
             "email_subject": "Subject check",
-            "scored_text": "Discussing HADOOP-42 patch.",
+            "email_body": "Discussing YARN-6717 and MAPREDUCE-6902.",
             "is_true_link": "",
             "unsure": "",
+            "reason_code": "",
             "note": "",
             "link_type": "subject_key",
             "split_era": "val",
             "roberta_polarity": "0.99",
             "reason": "BULK",
-        }
+        },
+        {
+            "item_id": "LNK-0002",
+            "link_id": make_link_id("u_shared", "MAPREDUCE-6902"),
+            "uid": "u_shared",
+            "ticket_key": "MAPREDUCE-6902",
+            "ticket_title": "Task priority hint",
+            "ticket_description_excerpt": "",
+            "channel": "email",
+            "email_subject": "Subject check",
+            "email_body": "Discussing YARN-6717 and MAPREDUCE-6902.",
+            "is_true_link": "",
+            "unsure": "",
+            "reason_code": "",
+            "note": "",
+        },
     ]
     link_out = tmp_path / "link.html"
     render_link_annotator_html(leaky_rows, out_path=link_out, sheet_name="link_audit_sheet")
@@ -191,12 +214,15 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     link_payload = json.loads(link_parser.sthm_data_blocks[0])
     assert frozenset(link_payload.keys()) == DATA_PAYLOAD_KEYS
     assert link_payload["columns"] == list(LINK_AUDIT_WORKSHEET_COLUMNS)
+    assert len(link_payload["items"]) == 2
     assert "reason" not in link_payload["columns"]
     assert "link_type" not in link_payload["items"][0]
     assert "split_era" not in link_payload["items"][0]
+    assert 'data-reason="HIJACK"' in link_html
+    assert 'id="ticket-context-pin"' in link_html
     _assert_outside_data_clean(link_html)
 
-    # Link sheet missing both email_subject and note hides controls in columns contract
+    # Link sheet missing both email_subject, ticket metadata, reason_code, and note
     minimal_csv = tmp_path / "legacy_links.csv"
     with minimal_csv.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(
@@ -225,18 +251,20 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     assert "email_subject" not in min_payload["columns"]
     assert "note" not in min_payload["columns"]
     assert "unsure" not in min_payload["columns"]
+    assert "reason_code" not in min_payload["columns"]
     assert "data-tag=" not in min_html
+    assert "data-reason=" not in min_html
     assert "hidden" in (min_parser.elements_by_id["note-toggle-btn"].get("class") or "")
     assert "hidden" in (min_parser.elements_by_id["unsure-btn"].get("class") or "")
 
     # Verify note hints, display toggles, card-body scroll, and resize listener
     sent_note_hint = "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
-    links_note_hint = (
-        "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
+    canon_links_note_hint = (
+        "Optional note for edge cases or context (reason code is saved in reason_code column)."
     )
     assert sent_note_hint in html_a
-    assert links_note_hint not in html_a
-    assert links_note_hint in link_html
+    assert canon_links_note_hint not in html_a
+    assert canon_links_note_hint in link_html
     assert sent_note_hint not in link_html
     assert "pill-toggle" not in (link_parser.elements_by_id["pref-auto-advance"].get("class") or "")
     assert "pill-toggle" not in (
@@ -339,28 +367,96 @@ def test_node_core_js_csv_highlight_notes_resume_and_storage(tmp_path: Path) -> 
     core_js_path = tmp_path / "core.js"
     core_js_path.write_text(match.group(1), encoding="utf-8", newline="\n")
 
-    # Tricky rows serialized by JS and verified against Python csv.DictReader (plus inverse)
+    # Tricky rows with 3 duplicate-uid pairs serialized and verified end-to-end
     tricky_rows = [
         {
             "item_id": "LNK-0001",
-            "uid": "u_1",
-            "ticket_key": "HADOOP-123",
+            "link_id": make_link_id("dup_uid_1", "YARN-6717"),
+            "uid": "dup_uid_1",
+            "ticket_key": "YARN-6717",
+            "ticket_title": "Queue weights",
+            "ticket_description_excerpt": "Desc 1",
             "channel": "email",
             "email_subject": 'Re: "Quoted, subject" check',
-            "scored_text": 'Line A\nLine B, with comma and "quotes"\r\nand caf\u00e9',
+            "email_body": 'Line A\nLine B, with comma and "quotes"\r\nand caf\u00e9',
             "is_true_link": "true",
             "unsure": "0",
-            "note": "[BULK] [QUOTED] Keep [CODE] in middle",
+            "reason_code": "SUBSTANTIVE",
+            "note": "Keep [CODE] in middle",
         },
         {
             "item_id": "LNK-0002",
-            "uid": "u_2",
-            "ticket_key": "HADOOP-456",
+            "link_id": make_link_id("dup_uid_1", "MAPREDUCE-6902"),
+            "uid": "dup_uid_1",
+            "ticket_key": "MAPREDUCE-6902",
+            "ticket_title": "Map hints",
+            "ticket_description_excerpt": "",
+            "channel": "email",
+            "email_subject": 'Re: "Quoted, subject" check',
+            "email_body": 'Line A\nLine B, with comma and "quotes"\r\nand caf\u00e9',
+            "is_true_link": "false",
+            "unsure": "0",
+            "reason_code": "PASSING",
+            "note": "Passing only",
+        },
+        {
+            "item_id": "LNK-0003",
+            "link_id": make_link_id("dup_uid_2", "HADOOP-10"),
+            "uid": "dup_uid_2",
+            "ticket_key": "HADOOP-10",
+            "ticket_title": "Title 3",
+            "ticket_description_excerpt": "Desc 3",
             "channel": "email",
             "email_subject": "",
-            "scored_text": "Simple body.",
+            "email_body": "Simple body 2.",
             "is_true_link": "false",
             "unsure": "1",
+            "reason_code": "OTHER",
+            "note": "",
+        },
+        {
+            "item_id": "LNK-0004",
+            "link_id": make_link_id("dup_uid_2", "HADOOP-11"),
+            "uid": "dup_uid_2",
+            "ticket_key": "HADOOP-11",
+            "ticket_title": "Title 4",
+            "ticket_description_excerpt": "",
+            "channel": "email",
+            "email_subject": "",
+            "email_body": "Simple body 2.",
+            "is_true_link": "false",
+            "unsure": "0",
+            "reason_code": "BULK",
+            "note": "Second half of pair 2",
+        },
+        {
+            "item_id": "LNK-0005",
+            "link_id": make_link_id("dup_uid_3", "HDFS-20"),
+            "uid": "dup_uid_3",
+            "ticket_key": "HDFS-20",
+            "ticket_title": "Title 5",
+            "ticket_description_excerpt": "",
+            "channel": "email",
+            "email_subject": "Hijacked subject",
+            "email_body": "Unrelated coffee chat.",
+            "is_true_link": "false",
+            "unsure": "0",
+            "reason_code": "HIJACK",
+            "note": "",
+        },
+        {
+            "item_id": "LNK-0006",
+            "link_id": make_link_id("dup_uid_3", "HDFS-21"),
+            "uid": "dup_uid_3",
+            "ticket_key": "HDFS-21",
+            "ticket_title": "Title 6",
+            "ticket_description_excerpt": "",
+            "channel": "email",
+            "email_subject": "Bot alert",
+            "email_body": "Automated report.",
+            "is_true_link": "false",
+            "unsure": "0",
+            "reason_code": "BOT",
             "note": "",
         },
     ]
@@ -383,16 +479,42 @@ const Core = require(process.argv[2]);
 const pyCsv = fs.readFileSync(process.argv[3], "utf8");
 const expectedRows = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
 const cols = JSON.parse(fs.readFileSync(process.argv[5], "utf8"));
+const noDefReasons = JSON.parse(fs.readFileSync(process.argv[7], "utf8"));
 
 // 1. Parse Python-written UTF-8-BOM CSV cleanly
 const parsedFromPy = Core.parseCsv(pyCsv);
 assert.deepStrictEqual(parsedFromPy.headers, cols);
 assert.strictEqual(parsedFromPy.rows.length, expectedRows.length);
 assert.strictEqual(parsedFromPy.rows[0].email_subject, expectedRows[0].email_subject);
-assert.strictEqual(parsedFromPy.rows[0].scored_text, expectedRows[0].scored_text);
+assert.strictEqual(parsedFromPy.rows[0].email_body, expectedRows[0].email_body);
 
-// 2. Serialize to strict CRLF RFC 4180 CSV and emit for Python verification
-const serialized = Core.serializeCsv(cols, expectedRows);
+// 2. Serialize to strict CRLF RFC 4180 CSV and verify item_id independence
+const ds = {
+  mode: "links",
+  columns: cols,
+  reason_tags: Core.LINK_REASON_CODES,
+  items: expectedRows
+};
+const initStates = {};
+for (const row of expectedRows) {
+  initStates[Core.getRowKey(row, "links")] = Core.extractItemStateFromRow(ds, row);
+}
+assert.strictEqual(Object.keys(initStates).length, 6);
+assert.strictEqual(initStates["LNK-0001"].label, "true");
+assert.strictEqual(initStates["LNK-0001"].reason_code, "SUBSTANTIVE");
+assert.strictEqual(initStates["LNK-0002"].label, "false");
+assert.strictEqual(initStates["LNK-0002"].reason_code, "PASSING");
+assert.strictEqual(initStates["LNK-0003"].unsure, "1");
+assert.strictEqual(initStates["LNK-0004"].reason_code, "BULK");
+const progAll = Core.computeProgress(ds.items, initStates, ds);
+assert.strictEqual(progAll.total, 6);
+assert.strictEqual(progAll.labeled, 6);
+assert.strictEqual(progAll.unsure, 1);
+
+const exportRows = Core.buildExportRows(ds, initStates);
+assert.strictEqual(exportRows[0].note, "Keep [CODE] in middle");
+assert.strictEqual(exportRows[1].note, "Passing only");
+const serialized = Core.serializeCsv(cols, exportRows);
 assert.ok(serialized.indexOf("\\r\\n") !== -1);
 fs.writeFileSync(process.argv[6], serialized, "utf8");
 
@@ -408,7 +530,7 @@ assert.deepStrictEqual(matchedPieces, ["HADOOP-123", "hadoop-123"]);
 const hMeta = Core.splitTicketMatches("Check C++ (PROJ+1.2) vs PROJ+1.20", "PROJ+1.2");
 assert.strictEqual(hMeta.count, 1);
 
-// 4. Note tags round-trip preserving non-leading [brackets] and later [BULK]
+// 4. Legacy note tags round-trip preserving non-leading [brackets] and later [BULK]
 const n1 = Core.parseNoteTags("[QUOTED] [BULK] free [CODE] then [BULK] end");
 assert.deepStrictEqual(n1.tags, ["BULK", "QUOTED"]);
 assert.strictEqual(n1.freeText, "free [CODE] then [BULK] end");
@@ -420,31 +542,62 @@ const nPlain = Core.parseNoteTags("Note starting with [CODE] plain");
 assert.deepStrictEqual(nPlain.tags, []);
 assert.strictEqual(nPlain.freeText, "Note starting with [CODE] plain");
 
-// 5. Resume merge fills blanks and detects conflicts
-const ds = {
-  mode: "links",
-  columns: cols,
-  reason_tags: Core.DEFAULT_REASON_TAGS,
-  items: expectedRows
-};
+// 5. Bidirectional reason_code matrix in validateLinkDecision, computeProgress, mergeResumeCsv
+assert.strictEqual(Core.validateLinkDecision("true", "SUBSTANTIVE", "0").isValid, true);
+for (const rc of noDefReasons) {
+  assert.strictEqual(Core.validateLinkDecision("false", rc, "0").isValid, true);
+}
+assert.strictEqual(Core.validateLinkDecision("false", "OTHER", "1").isValid, true);
+
+const invalidCases = [
+  ["true", "SUBSTANTIVE", "1"],
+  ["true", "BOT", "0"],
+  ["true", "OTHER", "1"],
+  ["true", "", "0"],
+  ["false", "SUBSTANTIVE", "0"],
+  ["false", "BULK", "1"],
+  ["false", "OTHER", "0"],
+  ["false", "", "0"]
+];
+for (const [lbl, rc, u] of invalidCases) {
+  assert.strictEqual(Core.validateLinkDecision(lbl, rc, u).isValid, false);
+  const badCsv = "item_id,uid,ticket_key,is_true_link,unsure,reason_code\\n" +
+    `LNK-0001,dup_uid_1,YARN-6717,${lbl},${u},${rc}\\n`;
+  const badRes = Core.mergeResumeCsv(ds, initStates, badCsv);
+  assert.strictEqual(badRes.ok, false);
+}
+
+// 6. Resume merge matches by item_id, accepts dup uids, rejects dup item_id
 const curStates = {
-  u_1: { label: "false", unsure: "0", tags: [], note: "" },
-  u_2: { label: "", unsure: "", tags: [], note: "" }
+  "LNK-0001": { label: "false", unsure: "0", reason_code: "BULK", tags: [], note: "" },
+  "LNK-0002": { label: "", unsure: "", reason_code: "", tags: [], note: "" },
+  "LNK-0003": { label: "", unsure: "", reason_code: "", tags: [], note: "" },
+  "LNK-0004": { label: "", unsure: "", reason_code: "", tags: [], note: "" },
+  "LNK-0005": { label: "", unsure: "", reason_code: "", tags: [], note: "" },
+  "LNK-0006": { label: "", unsure: "", reason_code: "", tags: [], note: "" }
 };
 const merged = Core.mergeResumeCsv(ds, curStates, serialized);
 assert.strictEqual(merged.ok, true);
 assert.strictEqual(merged.conflictCount, 1);
-assert.strictEqual(merged.filledCount, 1);
-assert.strictEqual(merged.fillBlanksStates.u_1.label, "false");
-assert.strictEqual(merged.fillBlanksStates.u_2.label, "false");
-assert.strictEqual(merged.useCsvStates.u_1.label, "true");
-assert.deepStrictEqual(merged.useCsvStates.u_1.tags, ["BULK", "QUOTED"]);
-assert.strictEqual(merged.useCsvStates.u_1.note, "Keep [CODE] in middle");
+assert.strictEqual(merged.filledCount, 5);
+assert.strictEqual(merged.fillBlanksStates["LNK-0001"].reason_code, "BULK");
+assert.strictEqual(merged.fillBlanksStates["LNK-0002"].reason_code, "PASSING");
+assert.strictEqual(merged.useCsvStates["LNK-0001"].reason_code, "SUBSTANTIVE");
+assert.strictEqual(merged.useCsvStates["LNK-0001"].note, "Keep [CODE] in middle");
 
-const badMerge = Core.mergeResumeCsv(ds, curStates, "uid,is_true_link\\nunknown_uid,true\\n");
+const dupItemCsv = "item_id,uid,ticket_key,is_true_link,unsure,reason_code\\n" +
+  "LNK-0001,dup_uid_1,YARN-6717,true,0,SUBSTANTIVE\\n" +
+  "LNK-0001,dup_uid_1,YARN-6717,true,0,SUBSTANTIVE\\n";
+assert.strictEqual(Core.mergeResumeCsv(ds, curStates, dupItemCsv).ok, false);
+
+const badMerge = Core.mergeResumeCsv(
+  ds,
+  curStates,
+  "item_id,uid,is_true_link,unsure,reason_code\\nLNK-9999,unknown_uid,true,0,SUBSTANTIVE\\n"
+);
 assert.strictEqual(badMerge.ok, false);
 
-// 6. Throw-safe storage adapter
+// 7. Throw-safe storage adapter
 const throwingStore = Core.createStorageAdapter(function () {
   return {
     getItem: function () { throw new Error("SecurityError"); },
@@ -469,6 +622,10 @@ console.log("NODE_CORE_OK");
     cols_json.write_text(
         json.dumps(list(LINK_AUDIT_WORKSHEET_COLUMNS)), encoding="utf-8", newline="\n"
     )
+    nodef_json = tmp_path / "nodef.json"
+    nodef_json.write_text(
+        json.dumps(list(LINK_NO_DEFINITE_REASON_CODES)), encoding="utf-8", newline="\n"
+    )
     js_csv_out = tmp_path / "js_serialized.csv"
 
     proc = subprocess.run(
@@ -480,6 +637,7 @@ console.log("NODE_CORE_OK");
             str(expected_json),
             str(cols_json),
             str(js_csv_out),
+            str(nodef_json),
         ],
         capture_output=True,
         text=True,

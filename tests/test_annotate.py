@@ -14,12 +14,15 @@ import pytest
 from sthm.annotate import (
     BLINDED_WORKSHEET_COLUMNS,
     LINK_AUDIT_WORKSHEET_COLUMNS,
+    LINK_NO_DEFINITE_REASON_CODES,
+    LINK_REASON_CODES,
     compute_cohen_kappa,
     compute_confusion_matrix,
     compute_exact_agreement,
     compute_krippendorff_alpha,
     evaluate_irr,
     evaluate_link_audit,
+    make_link_id,
     sample_annotation_sheets,
     sample_link_audit,
 )
@@ -813,10 +816,53 @@ def _write_link_audit_fixture(tmp_path: Path) -> dict[str, Any]:
         pa.table(_cols(links_schema, links_rows), schema=links_schema),
         interim_dir / "links.parquet",
     )
+
+    import gzip
+
+    jira_dir = tmp_path / "data" / "raw" / "jira"
+    (jira_dir / "HADOOP").mkdir(parents=True, exist_ok=True)
+    long_desc = ("Detailed synthetic ticket description context " * 18).strip()
+    assert len(long_desc) > 500
+    jira_docs = [
+        {
+            "id": "1",
+            "key": "HADOOP-1",
+            "fields": {
+                "summary": "Fix RPC lock contention on reload",
+                "description": long_desc + "\nContact dev@example.org",
+                "status": {"name": "Resolved"},
+                "resolution": {"name": "Fixed"},
+            },
+        },
+        {
+            "id": "2",
+            "key": "HDFS-2",
+            "fields": {
+                "summary": "Reduce DataNode block scanner overhead",
+                "description": None,
+                "status": {"name": "Open"},
+                "resolution": None,
+            },
+        },
+        {
+            "id": "3",
+            "key": "HADOOP-3",
+            "fields": {
+                "summary": "Sealed test issue summary",
+                "description": "Must never be sampled",
+            },
+        },
+    ]
+    with gzip.open(jira_dir / "HADOOP" / "page-0.jsonl.gz", "wb") as gz_fh:
+        for doc in jira_docs:
+            gz_fh.write((json.dumps(doc) + "\n").encode("utf-8"))
+
     return {
         "issues": interim_dir / "issues_t0.parquet",
         "texts": interim_dir / "texts.parquet",
         "links": interim_dir / "links.parquet",
+        "jira_dir": jira_dir,
+        "long_desc": long_desc,
         "raw_text_lookup": {r["uid"]: r["cleaned_text"] for r in texts_rows},
     }
 
@@ -839,6 +885,7 @@ def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
         links_path=fix["links"],
         out_dir=out_a,
         n_total=8,
+        jira_dir=fix["jira_dir"],
         root=tmp_path,
     )
     sample_link_audit(
@@ -848,12 +895,16 @@ def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
         links_path=fix["links"],
         out_dir=out_b,
         n_total=8,
+        jira_dir=fix["jira_dir"],
         root=tmp_path,
     )
 
     assert sum_a["eligible_frame_size"] == 16
     assert sum_a["frame_stratum_sizes"] == {"body_key": 8, "subject_key": 8}
     assert sum_a["sample_stratum_counts"] == {"body_key": 4, "subject_key": 4}
+    assert sum_a["n_double"] == 0
+    assert not (out_a / "link_audit_a1.csv").exists()
+    assert not (out_a / "link_audit_a2.csv").exists()
     for fname in (
         "link_audit_sheet.csv",
         "link_audit_sheet.jsonl",
@@ -869,12 +920,21 @@ def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
         for row in sheet_rows:
             assert "link_type" not in row
             assert "split_era" not in row
+            assert "status" not in row
+            assert "resolution" not in row
             assert row["ticket_key"] != "HADOOP-3"
             assert not row["uid"].startswith("uid_test_link_")
-            assert row["scored_text"] == truncate_scored_text(raw_lookup[row["uid"]], 2000)
-            assert len(row["scored_text"]) <= 2000
+            assert row["link_id"] == make_link_id(row["uid"], row["ticket_key"])
+            assert row["email_body"] == truncate_scored_text(raw_lookup[row["uid"]], 2000)
+            assert len(row["email_body"]) <= 2000
+            assert len(row["ticket_description_excerpt"]) <= 500
+            assert row["ticket_title"] in (
+                "Fix RPC lock contention on reload",
+                "Reduce DataNode block scanner overhead",
+            )
             assert row["is_true_link"] == ""
             assert row["unsure"] == ""
+            assert row["reason_code"] == ""
 
     key_text = (out_a / "link_sample_key.jsonl").read_text(encoding="utf-8")
     assert "SECRET_LINK_TEXT_" not in key_text
@@ -890,6 +950,7 @@ def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
             links_path=fix["links"],
             out_dir=tmp_path / "link_err",
             n_total=4,
+            jira_dir=fix["jira_dir"],
             allowed_eras=("train", "test"),
         )
 
@@ -908,6 +969,8 @@ def test_link_audit_sample_stratified_blinded_excludes_test_and_c3_reaudit(
             str(fix["texts"]),
             "--links",
             str(fix["links"]),
+            "--jira-dir",
+            str(fix["jira_dir"]),
             "--out-dir",
             str(reaudit_dir),
             "--n-total",
@@ -1121,6 +1184,7 @@ def test_link_audit_email_subject_lookup_and_render_html_determinism(tmp_path: P
         out_dir=out_ui,
         n_total=8,
         mail_dir=tmp_path / "data" / "raw" / "mail",
+        jira_dir=fix["jira_dir"],
         render_html=True,
         root=tmp_path,
     )
@@ -1132,6 +1196,7 @@ def test_link_audit_email_subject_lookup_and_render_html_determinism(tmp_path: P
         out_dir=out_no_ui,
         n_total=8,
         mail_dir=tmp_path / "data" / "raw" / "mail",
+        jira_dir=fix["jira_dir"],
         render_html=False,
         root=tmp_path,
     )
@@ -1167,6 +1232,7 @@ def test_link_audit_email_subject_lookup_and_render_html_determinism(tmp_path: P
         out_dir=out_missing_mail,
         n_total=8,
         mail_dir=tmp_path / "does_not_exist",
+        jira_dir=fix["jira_dir"],
         render_html=False,
         root=tmp_path,
     )
@@ -1174,10 +1240,11 @@ def test_link_audit_email_subject_lookup_and_render_html_determinism(tmp_path: P
         no_mail_rows = list(csv.DictReader(fh))
     assert all(r["email_subject"] == "" for r in no_mail_rows)
 
-    # evaluate_link_audit accepts the new schema (with email_subject column)
+    # evaluate_link_audit accepts canonical 13-column schema with reason_code
     for row in rows:
         row["is_true_link"] = "true"
         row["unsure"] = "0"
+        row["reason_code"] = "SUBSTANTIVE"
     new_completed = tmp_path / "completed_new_schema.csv"
     with new_completed.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(
@@ -1245,3 +1312,283 @@ def test_sample_annotation_sheets_render_html_determinism(tmp_path: Path) -> Non
         "sample_key.jsonl",
     ):
         assert (out_ui / fname).read_bytes() == (out_no_ui / fname).read_bytes()
+
+
+def test_link_audit_jira_metadata_lookup_failsafe_and_truncation(tmp_path: Path) -> None:
+    import gzip
+
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_link_audit_fixture(tmp_path)
+
+    # Missing jira_dir fails cleanly listing ONLY unresolved ticket_keys (zero body/subject text)
+    with pytest.raises(ValueError, match="Unresolved or empty ticket metadata") as exc_info:
+        sample_link_audit(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            out_dir=tmp_path / "fail_missing_jira",
+            n_total=8,
+            jira_dir=tmp_path / "missing_jira_dir",
+            render_html=False,
+        )
+    msg = str(exc_info.value)
+    assert "HADOOP-1" in msg
+    assert "SECRET_LINK_TEXT_" not in msg
+
+    # Empty summary fails cleanly too without leaking text
+    bad_jira = tmp_path / "bad_jira"
+    (bad_jira / "HADOOP").mkdir(parents=True, exist_ok=True)
+    with gzip.open(bad_jira / "HADOOP" / "page-0.jsonl.gz", "wb") as gz_fh:
+        gz_fh.write(
+            json.dumps(
+                {
+                    "id": "1",
+                    "key": "HADOOP-1",
+                    "fields": {"summary": "   ", "description": "SECRET_DESC_DO_NOT_ECHO"},
+                }
+            ).encode("utf-8")
+            + b"\n"
+        )
+    with pytest.raises(ValueError, match="HADOOP-1") as bad_exc:
+        sample_link_audit(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            out_dir=tmp_path / "fail_empty_summary",
+            n_total=8,
+            jira_dir=bad_jira,
+            render_html=False,
+        )
+    assert "SECRET_DESC_DO_NOT_ECHO" not in str(bad_exc.value)
+
+    # Escape hatch allows missing metadata
+    out_allow = tmp_path / "allow_missing"
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_allow,
+        n_total=8,
+        jira_dir=tmp_path / "missing_jira_dir",
+        require_ticket_metadata=False,
+        render_html=False,
+    )
+    with (out_allow / "link_audit_sheet.csv").open("r", encoding="utf-8", newline="") as fh:
+        allow_rows = list(csv.DictReader(fh))
+    assert all(
+        r["ticket_title"] == "" and r["ticket_description_excerpt"] == "" for r in allow_rows
+    )
+
+
+def test_link_audit_double_annotation_allocation_and_link_id_matching(tmp_path: Path) -> None:
+    cfg_path = _write_test_config(tmp_path)
+    cfg = load_config(cfg_path)
+    fix = _write_link_audit_fixture(tmp_path)
+
+    # Validation checks on n_double
+    with pytest.raises(ValueError, match="even"):
+        sample_link_audit(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            out_dir=tmp_path / "odd_err",
+            n_total=10,
+            n_double=3,
+            jira_dir=fix["jira_dir"],
+            render_html=False,
+        )
+    with pytest.raises(ValueError, match="0 <= n_double <= n_total"):
+        sample_link_audit(
+            cfg,
+            issues_path=fix["issues"],
+            texts_path=fix["texts"],
+            links_path=fix["links"],
+            out_dir=tmp_path / "gt_err",
+            n_total=8,
+            n_double=10,
+            jira_dir=fix["jira_dir"],
+            render_html=False,
+        )
+
+    out_ui = tmp_path / "dbl_ui"
+    out_no_ui = tmp_path / "dbl_no_ui"
+    summary = sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_ui,
+        n_total=10,
+        n_double=4,
+        jira_dir=fix["jira_dir"],
+        render_html=True,
+        root=tmp_path,
+    )
+    sample_link_audit(
+        cfg,
+        issues_path=fix["issues"],
+        texts_path=fix["texts"],
+        links_path=fix["links"],
+        out_dir=out_no_ui,
+        n_total=10,
+        n_double=4,
+        jira_dir=fix["jira_dir"],
+        render_html=False,
+        root=tmp_path,
+    )
+
+    assert summary["n_total"] == 10
+    assert summary["n_double"] == 4
+    assert summary["n_a1_only"] == 3
+    assert summary["n_a2_only"] == 3
+    assert summary["n_a1_total"] == 7
+    assert summary["n_a2_total"] == 7
+    for fname in (
+        "link_audit_sheet.csv",
+        "link_audit_a1.csv",
+        "link_audit_a2.csv",
+        "link_sample_key.jsonl",
+    ):
+        assert (out_ui / fname).read_bytes() == (out_no_ui / fname).read_bytes()
+    assert (out_ui / "link_audit_a1_app.html").is_file()
+    assert (out_ui / "link_audit_a2_app.html").is_file()
+
+    with (out_ui / "link_audit_a1.csv").open("r", encoding="utf-8", newline="") as fh:
+        a1_rows = list(csv.DictReader(fh))
+    with (out_ui / "link_audit_a2.csv").open("r", encoding="utf-8", newline="") as fh:
+        a2_rows = list(csv.DictReader(fh))
+    a1_links = {r["link_id"]: r for r in a1_rows}
+    a2_links = {r["link_id"]: r for r in a2_rows}
+    assert len(a1_links) == 7
+    assert len(a2_links) == 7
+    shared_links = set(a1_links) & set(a2_links)
+    assert len(shared_links) == 4
+    assert a1_rows[0]["item_id"] == "A1-0001"
+    assert a2_rows[0]["item_id"] == "A2-0001"
+
+    # A1 worksheet evaluates cleanly against link_sample_key.jsonl via link_id / a1_item_id
+    for r in a1_rows:
+        r["is_true_link"] = "true"
+        r["unsure"] = "0"
+        r["reason_code"] = "SUBSTANTIVE"
+    a1_done = tmp_path / "a1_done.csv"
+    with a1_done.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+        )
+        writer.writeheader()
+        writer.writerows(a1_rows)
+    rep_a1 = evaluate_link_audit(
+        sheet_path=a1_done,
+        key_path=out_ui / "link_sample_key.jsonl",
+        out_path=tmp_path / "artifacts" / "rep_a1.json",
+    )
+    assert rep_a1["n_evaluated"] == 7
+
+
+def test_link_audit_bidirectional_reason_code_validation_matrix(tmp_path: Path) -> None:
+    key_path = tmp_path / "link_key.jsonl"
+    valid_combos = [
+        ("true", "SUBSTANTIVE", "0"),
+        *[("false", rc, "0") for rc in LINK_NO_DEFINITE_REASON_CODES],
+        ("false", "OTHER", "1"),
+    ]
+    key_rows = [
+        {
+            "item_id": f"LNK-{i + 1:04d}",
+            "link_id": make_link_id(f"u_{i + 1}", "HADOOP-1"),
+            "uid": f"u_{i + 1}",
+            "ticket_key": "HADOOP-1",
+            "link_type": "subject_key" if i % 2 == 0 else "body_key",
+            "frame_stratum_size": 100,
+            "sample_stratum_size": 4,
+            "split_era": "train",
+        }
+        for i in range(len(valid_combos))
+    ]
+    key_path.write_text(
+        "\n".join(json.dumps(r) for r in key_rows) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    valid_sheet = tmp_path / "valid_reasons.csv"
+    with valid_sheet.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+        )
+        writer.writeheader()
+        for i, (is_t, rc, uns) in enumerate(valid_combos):
+            writer.writerow(
+                {
+                    "item_id": key_rows[i]["item_id"],
+                    "link_id": key_rows[i]["link_id"],
+                    "uid": key_rows[i]["uid"],
+                    "ticket_key": "HADOOP-1",
+                    "ticket_title": "Title",
+                    "ticket_description_excerpt": "",
+                    "channel": "email",
+                    "email_subject": "Subj",
+                    "email_body": "Body",
+                    "is_true_link": is_t,
+                    "unsure": uns,
+                    "reason_code": rc,
+                    "note": "",
+                }
+            )
+    rep = evaluate_link_audit(
+        sheet_path=valid_sheet,
+        key_path=key_path,
+        out_path=tmp_path / "rep_reasons.json",
+    )
+    assert rep["n_evaluated"] == len(valid_combos)
+    assert rep["n_unsure"] == 1
+    assert set(rep["reason_code_counts"]["overall"].keys()) == set(LINK_REASON_CODES)
+    assert all(rep["reason_code_counts"]["overall"][code] == 1 for code in LINK_REASON_CODES)
+
+    invalid_combos = [
+        ("true", "SUBSTANTIVE", "1"),
+        ("true", "BOT", "0"),
+        ("true", "OTHER", "1"),
+        ("true", "", "0"),
+        ("false", "SUBSTANTIVE", "0"),
+        ("false", "BULK", "1"),
+        ("false", "OTHER", "0"),
+        ("false", "", "0"),
+    ]
+    for idx_bad, (is_t, rc, uns) in enumerate(invalid_combos):
+        bad_sheet = tmp_path / f"bad_reason_{idx_bad}.csv"
+        with bad_sheet.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(
+                fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+            )
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "item_id": key_rows[0]["item_id"],
+                    "link_id": key_rows[0]["link_id"],
+                    "uid": key_rows[0]["uid"],
+                    "ticket_key": "HADOOP-1",
+                    "ticket_title": "Title",
+                    "ticket_description_excerpt": "",
+                    "channel": "email",
+                    "email_subject": "Subj",
+                    "email_body": "SECRET_DO_NOT_ECHO",
+                    "is_true_link": is_t,
+                    "unsure": uns,
+                    "reason_code": rc,
+                    "note": "",
+                }
+            )
+        with pytest.raises(ValueError) as exc_bad:
+            evaluate_link_audit(
+                sheet_path=bad_sheet,
+                key_path=key_path,
+                out_path=tmp_path / f"bad_rep_{idx_bad}.json",
+            )
+        assert "SECRET_DO_NOT_ECHO" not in str(exc_bad.value)

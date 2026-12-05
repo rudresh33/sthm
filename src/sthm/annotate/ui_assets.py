@@ -656,8 +656,34 @@ body.focus-mode.is-idle .guide-rail {
   to { opacity: 1; transform: translateY(0); }
 }
 
+.ticket-pin {
+  padding: 14px 28px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--sunken);
+  flex-shrink: 0;
+}
+
+.ticket-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.ticket-desc {
+  margin-top: 6px;
+  max-height: 84px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .subject-pin {
-  padding: 18px 28px 14px;
+  padding: 14px 28px 12px;
   border-bottom: 1px solid var(--hairline);
   background: var(--surface);
   flex-shrink: 0;
@@ -1374,6 +1400,12 @@ CORE_JS = r"""
   "use strict";
 
   var DEFAULT_REASON_TAGS = ["SUBSTANTIVE", "BULK", "QUOTED", "PASSING", "OTHER"];
+  var LINK_REASON_CODES = [
+    "SUBSTANTIVE", "BOT", "KEY", "QUOTED", "HIJACK", "BULK", "PASSING", "OTHER"
+  ];
+  var LINK_NO_DEFINITE_REASON_CODES = [
+    "BOT", "KEY", "QUOTED", "HIJACK", "BULK", "PASSING"
+  ];
   var SENTIMENT_LABELS = ["negative", "neutral", "positive"];
   var TRUE_TOKENS = { "true": true, "1": true, "yes": true, "y": true, "t": true };
   var FALSE_TOKENS = { "false": true, "0": true, "no": true, "n": true, "f": true };
@@ -1688,6 +1720,116 @@ CORE_JS = r"""
     return columns.indexOf(col) !== -1;
   }
 
+  function getRowKey(rowObj, mode) {
+    if (!rowObj) return "";
+    var itemId = rowObj.item_id === null || rowObj.item_id === undefined
+      ? ""
+      : String(rowObj.item_id).trim();
+    if (itemId) return itemId;
+    var linkId = rowObj.link_id === null || rowObj.link_id === undefined
+      ? ""
+      : String(rowObj.link_id).trim();
+    if (linkId) return linkId;
+    var uid = rowObj.uid === null || rowObj.uid === undefined ? "" : String(rowObj.uid).trim();
+    var tkey = rowObj.ticket_key === null || rowObj.ticket_key === undefined
+      ? ""
+      : String(rowObj.ticket_key).trim().toUpperCase();
+    if (mode === "links" && uid && tkey) {
+      return uid + "|" + tkey;
+    }
+    return uid;
+  }
+
+  function normalizeReasonCode(raw) {
+    var trimmed = raw === null || raw === undefined ? "" : String(raw).trim().toUpperCase();
+    if (!trimmed) return "";
+    for (var i = 0; i < LINK_REASON_CODES.length; i += 1) {
+      if (LINK_REASON_CODES[i] === trimmed) return trimmed;
+    }
+    return null;
+  }
+
+  function isDefiniteNoReason(code) {
+    for (var i = 0; i < LINK_NO_DEFINITE_REASON_CODES.length; i += 1) {
+      if (LINK_NO_DEFINITE_REASON_CODES[i] === code) return true;
+    }
+    return false;
+  }
+
+  function validateLinkDecision(label, reasonCode, unsure) {
+    var lbl = label ? String(label).trim().toLowerCase() : "";
+    var rc = reasonCode ? String(reasonCode).trim().toUpperCase() : "";
+    var u = unsure === "1" ? "1" : (unsure === "0" ? "0" : "");
+    if (!lbl && !rc && (!u || u === "0")) {
+      return { status: "blank", isValid: false, error: null };
+    }
+    if (!lbl) {
+      return { status: "invalid", isValid: false, error: "Missing is_true_link decision." };
+    }
+    if (!rc) {
+      return { status: "invalid", isValid: false, error: "Missing reason_code value." };
+    }
+    if (normalizeReasonCode(rc) === null) {
+      return { status: "invalid", isValid: false, error: "Unsupported reason_code value." };
+    }
+    var uFlag = u === "1" ? "1" : "0";
+    if (lbl === "true") {
+      if (rc !== "SUBSTANTIVE") {
+        return {
+          status: "invalid",
+          isValid: false,
+          error: "is_true_link=true requires reason_code=SUBSTANTIVE."
+        };
+      }
+      if (uFlag !== "0") {
+        return {
+          status: "invalid",
+          isValid: false,
+          error: "is_true_link=true with SUBSTANTIVE requires unsure=0."
+        };
+      }
+      return { status: "complete", isValid: true, error: null };
+    }
+    if (lbl === "false") {
+      if (rc === "OTHER") {
+        if (uFlag !== "1") {
+          return {
+            status: "invalid",
+            isValid: false,
+            error: "is_true_link=false with OTHER requires unsure=1."
+          };
+        }
+        return { status: "complete", isValid: true, error: null };
+      }
+      if (isDefiniteNoReason(rc)) {
+        if (uFlag !== "0") {
+          return {
+            status: "invalid",
+            isValid: false,
+            error: "Definite reason_code requires unsure=0."
+          };
+        }
+        return { status: "complete", isValid: true, error: null };
+      }
+      return {
+        status: "invalid",
+        isValid: false,
+        error: "is_true_link=false cannot use reason_code=SUBSTANTIVE."
+      };
+    }
+    return { status: "invalid", isValid: false, error: "Invalid is_true_link value." };
+  }
+
+  function isItemComplete(dataset, st) {
+    if (!st) return false;
+    var mode = dataset ? dataset.mode : "";
+    var cols = dataset ? (dataset.columns || []) : [];
+    if (mode === "links" && hasCol(cols, "reason_code")) {
+      return validateLinkDecision(st.label, st.reason_code, st.unsure).isValid;
+    }
+    return Boolean(st.label);
+  }
+
   function extractItemStateFromRow(dataset, rowObj) {
     var mode = dataset.mode;
     var columns = dataset.columns || [];
@@ -1699,11 +1841,17 @@ CORE_JS = r"""
       var u = normalizeUnsureValue(rowObj.unsure);
       unsure = u === null ? "" : u;
     }
+    var reasonCode = "";
+    var hasReasonCol = mode === "links" && hasCol(columns, "reason_code");
+    if (hasReasonCol && Object.prototype.hasOwnProperty.call(rowObj, "reason_code")) {
+      var rc = normalizeReasonCode(rowObj.reason_code);
+      reasonCode = rc === null ? "" : rc;
+    }
     var tags = [];
     var freeNote = "";
     if (hasCol(columns, "note") && Object.prototype.hasOwnProperty.call(rowObj, "note")) {
       var rawNote = String(rowObj.note || "");
-      if (mode === "links") {
+      if (mode === "links" && !hasReasonCol) {
         var parsedNote = parseNoteTags(rawNote, dataset.reason_tags);
         tags = parsedNote.tags;
         freeNote = parsedNote.freeText;
@@ -1714,6 +1862,7 @@ CORE_JS = r"""
     return {
       label: normLabel === null ? "" : normLabel,
       unsure: unsure,
+      reason_code: reasonCode,
       tags: tags,
       note: freeNote
     };
@@ -1728,11 +1877,45 @@ CORE_JS = r"""
       out[k] = {
         label: s.label || "",
         unsure: s.unsure || "",
+        reason_code: s.reason_code || "",
         tags: (s.tags || []).slice(),
         note: s.note || ""
       };
     }
     return out;
+  }
+
+  function resolveResumeMatchIndex(csvRow, mode, maps) {
+    var itemId = String(csvRow.item_id || "").trim();
+    var linkId = String(csvRow.link_id || "").trim();
+    var uid = String(csvRow.uid || "").trim();
+    var tkey = String(csvRow.ticket_key || "").trim().toUpperCase();
+    if (itemId && maps.hasItemId) {
+      if (!Object.prototype.hasOwnProperty.call(maps.byItemId, itemId)) {
+        return { ok: false, keyName: "item_id" };
+      }
+      return { ok: true, idx: maps.byItemId[itemId], matchToken: "item:" + itemId };
+    }
+    if (linkId && maps.hasLinkId) {
+      if (!Object.prototype.hasOwnProperty.call(maps.byLinkId, linkId)) {
+        return { ok: false, keyName: "link_id" };
+      }
+      return { ok: true, idx: maps.byLinkId[linkId], matchToken: "link:" + linkId };
+    }
+    if (
+      mode === "links" &&
+      uid &&
+      tkey &&
+      Object.prototype.hasOwnProperty.call(maps.byPair, uid + "|" + tkey)
+    ) {
+      var pairKey = uid + "|" + tkey;
+      return { ok: true, idx: maps.byPair[pairKey], matchToken: "pair:" + pairKey };
+    }
+    if (mode === "sentiment" && uid && Object.prototype.hasOwnProperty.call(maps.byUid, uid)) {
+      return { ok: true, idx: maps.byUid[uid], matchToken: "uid:" + uid };
+    }
+    var missName = maps.hasItemId ? "item_id" : (mode === "links" ? "link_id" : "uid");
+    return { ok: false, keyName: missName };
   }
 
   function mergeResumeCsv(dataset, currentStates, csvText) {
@@ -1742,11 +1925,15 @@ CORE_JS = r"""
     if (headers.length === 0 || rows.length === 0) {
       return { ok: false, error: "This CSV file appears empty." };
     }
-    if (headers.indexOf("uid") === -1) {
-      return { ok: false, error: "CSV is missing the required uid column." };
-    }
 
     var mode = dataset.mode;
+    var columns = dataset.columns || [];
+    var hasItemCol = hasCol(columns, "item_id") && headers.indexOf("item_id") !== -1;
+    var hasLinkCol = hasCol(columns, "link_id") && headers.indexOf("link_id") !== -1;
+    if (!hasItemCol && !hasLinkCol && headers.indexOf("uid") === -1) {
+      return { ok: false, error: "CSV is missing required identifier columns (item_id or uid)." };
+    }
+
     var labelHeader = null;
     var candidates = mode === "sentiment"
       ? ["sentiment", "gold_label", "label"]
@@ -1761,14 +1948,34 @@ CORE_JS = r"""
       return { ok: false, error: "CSV does not match this study's label column." };
     }
 
-    var uidToIdx = {};
     var items = dataset.items || [];
+    var maps = {
+      hasItemId: hasCol(columns, "item_id"),
+      hasLinkId: hasCol(columns, "link_id"),
+      byItemId: {},
+      byLinkId: {},
+      byPair: {},
+      byUid: {}
+    };
     for (var idx = 0; idx < items.length; idx += 1) {
-      uidToIdx[String(items[idx].uid)] = idx;
+      var dsItem = items[idx];
+      if (dsItem.item_id) maps.byItemId[String(dsItem.item_id).trim()] = idx;
+      if (dsItem.link_id) maps.byLinkId[String(dsItem.link_id).trim()] = idx;
+      if (dsItem.uid && dsItem.ticket_key) {
+        var pk = String(dsItem.uid).trim() + "|" + String(dsItem.ticket_key).trim().toUpperCase();
+        maps.byPair[pk] = idx;
+      }
+      if (dsItem.uid && mode === "sentiment") {
+        maps.byUid[String(dsItem.uid).trim()] = idx;
+      }
     }
 
-    var hasUnsure = headers.indexOf("unsure") !== -1 && hasCol(dataset.columns || [], "unsure");
-    var hasNote = headers.indexOf("note") !== -1 && hasCol(dataset.columns || [], "note");
+    var hasUnsure = headers.indexOf("unsure") !== -1 && hasCol(columns, "unsure");
+    var hasReasonCode = (
+      mode === "links" && headers.indexOf("reason_code") !== -1 && hasCol(columns, "reason_code")
+    );
+    var useLegacyNoteTags = mode === "links" && !hasCol(columns, "reason_code");
+    var hasNote = headers.indexOf("note") !== -1 && hasCol(columns, "note");
     var fillBlanksStates = cloneStateMap(currentStates);
     var useCsvStates = cloneStateMap(currentStates);
     var filledCount = 0;
@@ -1776,25 +1983,42 @@ CORE_JS = r"""
     var unchangedCount = 0;
     var matchedCount = 0;
     var conflicts = [];
-    var seenUids = {};
+    var seenTokens = {};
 
     for (var r = 0; r < rows.length; r += 1) {
       var csvRow = rows[r];
-      var uid = String(csvRow.uid || "").trim();
-      if (!uid || !Object.prototype.hasOwnProperty.call(uidToIdx, uid)) {
+      var resolved = resolveResumeMatchIndex(csvRow, mode, maps);
+      if (!resolved.ok) {
         return {
           ok: false,
-          error: "Row " + String(r + 1) + " has a uid that is not in this worksheet."
+          error: "Row " + String(r + 1) + " has a " + resolved.keyName + " not in this worksheet."
         };
       }
-      if (seenUids[uid]) {
+      if (seenTokens[resolved.matchToken]) {
         return {
           ok: false,
-          error: "Row " + String(r + 1) + " duplicates a uid in the CSV."
+          error: "Row " + String(r + 1) + " duplicates " + resolved.keyName + " in the CSV."
         };
       }
-      seenUids[uid] = true;
+      seenTokens[resolved.matchToken] = true;
       matchedCount += 1;
+
+      var targetItem = items[resolved.idx];
+      var rowKey = getRowKey(targetItem, mode);
+      var csvUid = String(csvRow.uid || "").trim();
+      var targetUid = String(targetItem.uid || "").trim();
+      if (headers.indexOf("uid") !== -1 && csvUid && csvUid !== targetUid) {
+        return { ok: false, error: "Row " + String(r + 1) + " has mismatched uid." };
+      }
+      var csvTkey = String(csvRow.ticket_key || "").trim().toUpperCase();
+      if (
+        mode === "links" &&
+        headers.indexOf("ticket_key") !== -1 &&
+        csvTkey &&
+        csvTkey !== String(targetItem.ticket_key || "").trim().toUpperCase()
+      ) {
+        return { ok: false, error: "Row " + String(r + 1) + " has mismatched ticket_key." };
+      }
 
       var normLabel = normalizeLabelValue(mode, csvRow[labelHeader]);
       if (normLabel === null) {
@@ -1815,11 +2039,29 @@ CORE_JS = r"""
         }
       }
 
+      var normReason = "";
+      if (hasReasonCode) {
+        normReason = normalizeReasonCode(csvRow.reason_code);
+        if (normReason === null) {
+          return {
+            ok: false,
+            error: "Row " + String(r + 1) + " has an invalid value in reason_code."
+          };
+        }
+        var decisionCheck = validateLinkDecision(normLabel, normReason, normUnsure);
+        if (decisionCheck.status === "invalid") {
+          return {
+            ok: false,
+            error: "Row " + String(r + 1) + ": " + decisionCheck.error
+          };
+        }
+      }
+
       var nextTags = [];
       var nextNote = "";
       if (hasNote) {
         var rawNote = String(csvRow.note || "");
-        if (mode === "links") {
+        if (useLegacyNoteTags) {
           var pn = parseNoteTags(rawNote, dataset.reason_tags);
           nextTags = pn.tags;
           nextNote = pn.freeText;
@@ -1828,39 +2070,55 @@ CORE_JS = r"""
         }
       }
 
-      var cur = currentStates[uid] || { label: "", unsure: "", tags: [], note: "" };
+      var cur = currentStates[rowKey] || {
+        label: "", unsure: "", reason_code: "", tags: [], note: ""
+      };
       var csvNonEmpty = Boolean(
-        normLabel || normUnsure || nextTags.length > 0 || nextNote
+        normLabel || normUnsure || normReason || nextTags.length > 0 || nextNote
       );
       var curNonEmpty = Boolean(
-        cur.label || cur.unsure || (cur.tags && cur.tags.length > 0) || cur.note
+        cur.label || cur.unsure || cur.reason_code || (cur.tags && cur.tags.length > 0) || cur.note
       );
       var mergedTags = nextTags.length > 0 ? nextTags : (cur.tags || []).slice();
 
+      var nextRc = normReason || cur.reason_code || "";
       if (csvNonEmpty) {
-        useCsvStates[uid] = {
+        useCsvStates[rowKey] = {
           label: normLabel || cur.label || "",
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
+          reason_code: hasReasonCode ? nextRc : (cur.reason_code || ""),
           tags: hasNote ? mergedTags : (cur.tags || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
       }
 
-      if (!cur.label && normLabel) {
-        fillBlanksStates[uid] = {
+      var curComplete = isItemComplete(dataset, cur);
+      var csvComplete = hasReasonCode
+        ? validateLinkDecision(normLabel, normReason, normUnsure).isValid
+        : Boolean(normLabel);
+      var differs = (
+        cur.label !== normLabel ||
+        (hasReasonCode && cur.reason_code !== normReason) ||
+        (hasUnsure && normLabel && (cur.unsure || "0") !== (normUnsure || "0"))
+      );
+
+      if (!curComplete && csvComplete) {
+        fillBlanksStates[rowKey] = {
           label: normLabel,
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
+          reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
           tags: hasNote ? mergedTags : (cur.tags || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
         filledCount += 1;
-      } else if (cur.label && normLabel && cur.label !== normLabel) {
+      } else if (curComplete && csvComplete && differs) {
         conflictCount += 1;
-        conflicts.push(uidToIdx[uid] + 1);
+        conflicts.push(resolved.idx + 1);
       } else if (!curNonEmpty && csvNonEmpty) {
-        fillBlanksStates[uid] = {
-          label: "",
+        fillBlanksStates[rowKey] = {
+          label: normLabel,
           unsure: hasUnsure ? normUnsure : (cur.unsure || ""),
+          reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
           tags: hasNote ? nextTags : (cur.tags || []).slice(),
           note: hasNote ? nextNote : (cur.note || "")
         };
@@ -1882,13 +2140,16 @@ CORE_JS = r"""
     };
   }
 
-  function computeProgress(items, states) {
+  function computeProgress(items, states, dataset) {
     var total = items ? items.length : 0;
+    var mode = dataset ? dataset.mode : "";
     var labeled = 0;
     var unsure = 0;
     for (var i = 0; i < total; i += 1) {
-      var st = states[items[i].uid];
-      if (st && st.label) {
+      var rk = getRowKey(items[i], mode);
+      var st = states[rk] || (items[i].uid ? states[items[i].uid] : null);
+      var complete = dataset ? isItemComplete(dataset, st) : Boolean(st && st.label);
+      if (complete) {
         labeled += 1;
       }
       if (st && st.unsure === "1") {
@@ -1909,12 +2170,16 @@ CORE_JS = r"""
     var mode = dataset.mode;
     var labelCol = mode === "sentiment" ? "sentiment" : "is_true_link";
     var hasUnsure = hasCol(columns, "unsure");
+    var hasReasonCode = mode === "links" && hasCol(columns, "reason_code");
     var hasNote = hasCol(columns, "note");
     var out = [];
 
     for (var i = 0; i < items.length; i += 1) {
       var src = items[i];
-      var st = states[src.uid] || { label: "", unsure: "", tags: [], note: "" };
+      var rk = getRowKey(src, mode);
+      var st = states[rk] || {
+        label: "", unsure: "", reason_code: "", tags: [], note: ""
+      };
       var rowObj = {};
       for (var c = 0; c < columns.length; c += 1) {
         var col = columns[c];
@@ -1922,8 +2187,10 @@ CORE_JS = r"""
           rowObj[col] = st.label || "";
         } else if (col === "unsure" && hasUnsure) {
           rowObj[col] = st.unsure === "1" ? "1" : (st.label ? "0" : (st.unsure || ""));
+        } else if (col === "reason_code" && hasReasonCode) {
+          rowObj[col] = st.reason_code || "";
         } else if (col === "note" && hasNote) {
-          rowObj[col] = mode === "links"
+          rowObj[col] = (mode === "links" && !hasReasonCode)
             ? composeNoteTags(st.tags || [], st.note || "", dataset.reason_tags)
             : (st.note || "");
         } else {
@@ -1947,7 +2214,13 @@ CORE_JS = r"""
 
   var STHMCore = {
     DEFAULT_REASON_TAGS: DEFAULT_REASON_TAGS,
+    LINK_REASON_CODES: LINK_REASON_CODES,
+    LINK_NO_DEFINITE_REASON_CODES: LINK_NO_DEFINITE_REASON_CODES,
     SENTIMENT_LABELS: SENTIMENT_LABELS,
+    getRowKey: getRowKey,
+    normalizeReasonCode: normalizeReasonCode,
+    validateLinkDecision: validateLinkDecision,
+    isItemComplete: isItemComplete,
     parseCsv: parseCsv,
     serializeCsv: serializeCsv,
     splitTicketMatches: splitTicketMatches,
@@ -2024,11 +2297,15 @@ UI_JS = r"""
     return (dataset.columns || []).indexOf(name) !== -1;
   }
 
+  function rowKeyForItem(item) {
+    return Core.getRowKey(item, dataset.mode);
+  }
+
   function initStatesFromDataset() {
     var items = dataset.items || [];
     for (var i = 0; i < items.length; i += 1) {
       var item = items[i];
-      itemStates[item.uid] = Core.extractItemStateFromRow(dataset, item);
+      itemStates[rowKeyForItem(item)] = Core.extractItemStateFromRow(dataset, item);
     }
   }
 
@@ -2059,14 +2336,15 @@ UI_JS = r"""
     try {
       var saved = JSON.parse(stateRes.value);
       if (saved && saved.states && typeof saved.states === "object") {
-        var uids = Object.keys(saved.states);
-        for (var j = 0; j < uids.length; j += 1) {
-          var uid = uids[j];
-          if (Object.prototype.hasOwnProperty.call(itemStates, uid)) {
-            var entry = saved.states[uid];
-            itemStates[uid] = {
+        var rowKeys = Object.keys(saved.states);
+        for (var j = 0; j < rowKeys.length; j += 1) {
+          var rk = rowKeys[j];
+          if (Object.prototype.hasOwnProperty.call(itemStates, rk)) {
+            var entry = saved.states[rk];
+            itemStates[rk] = {
               label: entry.label || "",
               unsure: entry.unsure || "",
+              reason_code: entry.reason_code || "",
               tags: Array.isArray(entry.tags) ? entry.tags.slice() : [],
               note: entry.note || ""
             };
@@ -2153,9 +2431,9 @@ UI_JS = r"""
     var items = dataset.items || [];
     var out = [];
     for (var i = 0; i < items.length; i += 1) {
-      var st = itemStates[items[i].uid] || { label: "", unsure: "" };
+      var st = itemStates[rowKeyForItem(items[i])] || { label: "", unsure: "", reason_code: "" };
       if (filterName === "unlabeled") {
-        if (!st.label) out.push(i);
+        if (!Core.isItemComplete(dataset, st)) out.push(i);
       } else if (filterName === "unsure") {
         if (st.unsure === "1") out.push(i);
       } else {
@@ -2172,8 +2450,8 @@ UI_JS = r"""
     for (var step = 1; step <= n; step += 1) {
       var candidate = (fromIdx + step) % n;
       if (list.indexOf(candidate) !== -1) {
-        var st = itemStates[dataset.items[candidate].uid];
-        if (!st || !st.label) return candidate;
+        var st = itemStates[rowKeyForItem(dataset.items[candidate])];
+        if (!Core.isItemComplete(dataset, st)) return candidate;
       }
     }
     return -1;
@@ -2200,7 +2478,7 @@ UI_JS = r"""
   }
 
   function renderFiltersAndRibbon() {
-    var prog = Core.computeProgress(dataset.items || [], itemStates);
+    var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
     var cAll = document.getElementById("count-all");
     var cUnlab = document.getElementById("count-unlabeled");
     var cUnsure = document.getElementById("count-unsure");
@@ -2306,7 +2584,9 @@ UI_JS = r"""
     activeBox.classList.remove("hidden");
 
     var item = dataset.items[currentIndex];
-    var st = itemStates[item.uid] || { label: "", unsure: "", tags: [], note: "" };
+    var st = itemStates[rowKeyForItem(item)] || {
+      label: "", unsure: "", reason_code: "", tags: [], note: ""
+    };
 
     var metaPills = document.getElementById("card-meta-pills");
     clearChildren(metaPills);
@@ -2322,15 +2602,21 @@ UI_JS = r"""
     if (hasCol("channel") && item.channel) {
       metaPills.appendChild(el("span", "pill", humanChannelLabel(item.channel)));
     }
+    var bodyRaw = Object.prototype.hasOwnProperty.call(item, "email_body")
+      ? String(item.email_body || "")
+      : String(item.scored_text || "");
     if (dataset.mode === "sentiment") {
-      var lineCount = String(item.scored_text || "").split("\n").length;
+      var lineCount = bodyRaw.split("\n").length;
       metaPills.appendChild(
         el("span", "pill", String(lineCount) + (lineCount === 1 ? " line" : " lines"))
       );
     }
 
-    var statusState = st.unsure === "1" ? "unsure" : (st.label ? "labeled" : "unlabeled");
-    var statusText = st.unsure === "1" ? "Unsure" : (st.label ? "Labeled" : "Unlabeled");
+    var completeNow = Core.isItemComplete(dataset, st);
+    var statusState = st.unsure === "1" ? "unsure" : (completeNow ? "labeled" : "unlabeled");
+    var statusText = st.unsure === "1"
+      ? "Unsure"
+      : (completeNow ? "Labeled" : (st.label ? "Needs reason" : "Unlabeled"));
     var statusPill = el("span", "pill pill-status");
     statusPill.setAttribute("data-state", statusState);
     statusPill.appendChild(el("span", "status-dot"));
@@ -2340,6 +2626,26 @@ UI_JS = r"""
     var jumpBtn = document.getElementById("item-jump-btn");
     if (jumpBtn) {
       jumpBtn.textContent = "Item " + String(currentIndex + 1);
+    }
+
+    var ticketPin = document.getElementById("ticket-context-pin");
+    var ticketTitleEl = document.getElementById("ticket-title");
+    var ticketDescEl = document.getElementById("ticket-desc");
+    var hasTicketMeta = dataset.mode === "links" && (
+      hasCol("ticket_title") || hasCol("ticket_description_excerpt")
+    );
+    if (ticketPin && ticketTitleEl && ticketDescEl) {
+      if (hasTicketMeta) {
+        ticketPin.classList.remove("hidden");
+        var titleStr = String(item.ticket_title || "");
+        var descStr = String(item.ticket_description_excerpt || "");
+        ticketTitleEl.textContent = titleStr;
+        ticketTitleEl.classList.toggle("hidden", !titleStr);
+        ticketDescEl.textContent = descStr;
+        ticketDescEl.classList.toggle("hidden", !descStr.trim());
+      } else {
+        ticketPin.classList.add("hidden");
+      }
     }
 
     var subjPin = document.getElementById("subject-pin");
@@ -2363,7 +2669,7 @@ UI_JS = r"""
     var msgInner = document.getElementById("message-inner");
     totalMatches += appendHighlightedText(
       msgInner,
-      String(item.scored_text || ""),
+      bodyRaw,
       item.ticket_key,
       dataset.mode === "links"
     );
@@ -2433,18 +2739,25 @@ UI_JS = r"""
 
     var reasonRow = document.getElementById("reason-tags-row");
     if (reasonRow) {
-      reasonRow.classList.toggle("hidden", !(dataset.mode === "links" && hasNoteCol));
+      var hasReasonCol = dataset.mode === "links" && hasCol("reason_code");
+      var showReasonRow = hasReasonCol || (dataset.mode === "links" && hasNoteCol);
+      reasonRow.classList.toggle("hidden", !showReasonRow);
       var rButtons = reasonRow.querySelectorAll(".pill-reason");
       for (var p = 0; p < rButtons.length; p += 1) {
-        var tag = rButtons[p].getAttribute("data-tag");
-        var active = (st.tags || []).indexOf(tag) !== -1;
-        rButtons[p].setAttribute("aria-pressed", active ? "true" : "false");
+        if (hasReasonCol) {
+          var rc = rButtons[p].getAttribute("data-reason");
+          rButtons[p].setAttribute("aria-pressed", st.reason_code === rc ? "true" : "false");
+        } else {
+          var tag = rButtons[p].getAttribute("data-tag");
+          var active = (st.tags || []).indexOf(tag) !== -1;
+          rButtons[p].setAttribute("aria-pressed", active ? "true" : "false");
+        }
       }
     }
   }
 
   function renderWelcome() {
-    var prog = Core.computeProgress(dataset.items || [], itemStates);
+    var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
     var heading = document.getElementById("welcome-heading");
     var sub = document.getElementById("welcome-sub");
     var actions = document.getElementById("welcome-actions");
@@ -2498,7 +2811,7 @@ UI_JS = r"""
   }
 
   function renderFinish() {
-    var prog = Core.computeProgress(dataset.items || [], itemStates);
+    var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
     var head = document.getElementById("finish-heading");
     var stats = document.getElementById("finish-pills");
     if (head) head.textContent = "All " + String(prog.total) + " labeled.";
@@ -2562,13 +2875,14 @@ UI_JS = r"""
     }
   }
 
-  function pushUndo(uid, snapshot) {
+  function pushUndo(rk, snapshot) {
     undoStack.push({
-      uid: uid,
+      rowKey: rk,
       index: currentIndex,
       state: {
         label: snapshot.label || "",
         unsure: snapshot.unsure || "",
+        reason_code: snapshot.reason_code || "",
         tags: (snapshot.tags || []).slice(),
         note: snapshot.note || ""
       }
@@ -2583,7 +2897,7 @@ UI_JS = r"""
       return;
     }
     var prev = undoStack.pop();
-    itemStates[prev.uid] = prev.state;
+    itemStates[prev.rowKey] = prev.state;
     currentIndex = prev.index;
     viewMode = "labeling";
     persistState();
@@ -2612,29 +2926,40 @@ UI_JS = r"""
   function setLabel(newValue) {
     cancelAutoAdvance();
     var item = dataset.items[currentIndex];
-    var cur = itemStates[item.uid];
-    var prevProg = Core.computeProgress(dataset.items, itemStates);
-    pushUndo(item.uid, cur);
+    var rk = rowKeyForItem(item);
+    var cur = itemStates[rk];
+    var prevProg = Core.computeProgress(dataset.items, itemStates, dataset);
+    pushUndo(rk, cur);
     cur.label = newValue;
-    if (hasCol("unsure") && !cur.unsure) cur.unsure = "0";
+    if (dataset.mode === "links" && hasCol("reason_code")) {
+      if (newValue === "true") {
+        cur.reason_code = "SUBSTANTIVE";
+        cur.unsure = "0";
+      } else {
+        if (cur.reason_code === "SUBSTANTIVE") cur.reason_code = "";
+        cur.unsure = cur.reason_code === "OTHER" ? "1" : "0";
+      }
+    } else if (hasCol("unsure") && !cur.unsure) {
+      cur.unsure = "0";
+    }
     persistState();
     flashChangingRibbon();
-    var nextProg = Core.computeProgress(dataset.items, itemStates);
+    var nextProg = Core.computeProgress(dataset.items, itemStates, dataset);
     renderFiltersAndRibbon();
     renderCurrentCard(false, true);
 
+    var completeNow = Core.isItemComplete(dataset, cur);
     if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     } else {
-      showToast(
-        "Item " + String(currentIndex + 1) + " set to " + labelWordForToast(newValue) + ".",
-        "Undo",
-        runUndo
-      );
+      var msg = (dataset.mode === "links" && hasCol("reason_code") && !completeNow)
+        ? "Item " + String(currentIndex + 1) + " set to No. Pick a reason code."
+        : "Item " + String(currentIndex + 1) + " set to " + labelWordForToast(newValue) + ".";
+      showToast(msg, "Undo", runUndo);
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     }
 
-    if (prefs.auto_advance && nextProg.unlabeled > 0) {
+    if (prefs.auto_advance && completeNow && nextProg.unlabeled > 0) {
       var sweep = document.getElementById("auto-sweep");
       if (sweep) {
         sweep.classList.remove("active");
@@ -2653,20 +2978,70 @@ UI_JS = r"""
     cancelAutoAdvance();
     if (!hasCol("unsure")) return;
     var item = dataset.items[currentIndex];
-    var cur = itemStates[item.uid];
-    pushUndo(item.uid, cur);
-    cur.unsure = cur.unsure === "1" ? "0" : "1";
+    var rk = rowKeyForItem(item);
+    var cur = itemStates[rk];
+    var prevProg = Core.computeProgress(dataset.items, itemStates, dataset);
+    pushUndo(rk, cur);
+    if (dataset.mode === "links" && hasCol("reason_code")) {
+      if (cur.unsure !== "1") {
+        cur.label = "false";
+        cur.reason_code = "OTHER";
+        cur.unsure = "1";
+      } else {
+        cur.unsure = "0";
+        if (cur.reason_code === "OTHER") cur.reason_code = "";
+      }
+    } else {
+      cur.unsure = cur.unsure === "1" ? "0" : "1";
+    }
     persistState();
+    var nextProg = Core.computeProgress(dataset.items, itemStates, dataset);
     renderFiltersAndRibbon();
     renderCurrentCard(false, true);
+    checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
+  }
+
+  function selectReasonCode(code) {
+    cancelAutoAdvance();
+    if (dataset.mode !== "links" || !hasCol("reason_code")) return;
+    var item = dataset.items[currentIndex];
+    var rk = rowKeyForItem(item);
+    var cur = itemStates[rk];
+    var prevProg = Core.computeProgress(dataset.items, itemStates, dataset);
+    pushUndo(rk, cur);
+    if (code === "SUBSTANTIVE") {
+      cur.label = "true";
+      cur.reason_code = "SUBSTANTIVE";
+      cur.unsure = "0";
+    } else if (code === "OTHER") {
+      cur.label = "false";
+      cur.reason_code = "OTHER";
+      cur.unsure = "1";
+    } else {
+      cur.label = "false";
+      cur.reason_code = code;
+      cur.unsure = "0";
+    }
+    persistState();
+    flashChangingRibbon();
+    var nextProg = Core.computeProgress(dataset.items, itemStates, dataset);
+    renderFiltersAndRibbon();
+    renderCurrentCard(false, true);
+    if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
+      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
+    } else {
+      showToast("Item " + String(currentIndex + 1) + ": " + code + ".", "Undo", runUndo);
+      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
+    }
   }
 
   function toggleReasonTag(tag) {
     cancelAutoAdvance();
     if (dataset.mode !== "links" || !hasCol("note")) return;
     var item = dataset.items[currentIndex];
-    var cur = itemStates[item.uid];
-    pushUndo(item.uid, cur);
+    var rk = rowKeyForItem(item);
+    var cur = itemStates[rk];
+    pushUndo(rk, cur);
     var pos = cur.tags.indexOf(tag);
     if (pos === -1) cur.tags.push(tag);
     else cur.tags.splice(pos, 1);
@@ -2696,7 +3071,7 @@ UI_JS = r"""
     var pos = list.indexOf(currentIndex);
     if (
       delta > 0 &&
-      Core.computeProgress(dataset.items, itemStates).unlabeled === 0 &&
+      Core.computeProgress(dataset.items, itemStates, dataset).unlabeled === 0 &&
       (list.length === 0 || pos === list.length - 1)
     ) {
       viewMode = "finish";
@@ -2714,7 +3089,7 @@ UI_JS = r"""
     cancelAutoAdvance();
     var nextIdx = findNextUnlabeled(currentIndex);
     if (nextIdx === -1) {
-      var prog = Core.computeProgress(dataset.items, itemStates);
+      var prog = Core.computeProgress(dataset.items, itemStates, dataset);
       if (!fromAutoAdvance && prog.unlabeled === 0) {
         viewMode = "finish";
         renderCurrentCard(false);
@@ -2729,7 +3104,7 @@ UI_JS = r"""
   }
 
   function exportCsv(allowCheck) {
-    var prog = Core.computeProgress(dataset.items, itemStates);
+    var prog = Core.computeProgress(dataset.items, itemStates, dataset);
     var partial = prog.unlabeled > 0;
     if (allowCheck && partial) {
       var warnBanner = document.getElementById("export-warn-banner");
@@ -2798,17 +3173,18 @@ UI_JS = r"""
     var grid = document.getElementById("constellation-grid");
     if (!grid) return;
     clearChildren(grid);
-    var prog = Core.computeProgress(dataset.items, itemStates);
+    var prog = Core.computeProgress(dataset.items, itemStates, dataset);
     grid.classList.toggle("all-done", prog.total > 0 && prog.labeled === prog.total);
     for (var i = 0; i < dataset.items.length; i += 1) {
-      var st = itemStates[dataset.items[i].uid] || {};
+      var st = itemStates[rowKeyForItem(dataset.items[i])] || {};
+      var isComplete = Core.isItemComplete(dataset, st);
       var dot = el("button", "c-dot");
       dot.type = "button";
       dot.setAttribute(
         "aria-label",
-        "Item " + String(i + 1) + (st.label ? ", labeled" : ", unlabeled")
+        "Item " + String(i + 1) + (isComplete ? ", labeled" : ", unlabeled")
       );
-      dot.setAttribute("data-labeled", st.label ? "true" : "false");
+      dot.setAttribute("data-labeled", isComplete ? "true" : "false");
       dot.setAttribute("data-unsure", st.unsure === "1" ? "true" : "false");
       dot.setAttribute("data-current", i === currentIndex ? "true" : "false");
       dot.setAttribute("data-idx", String(i));
@@ -2990,7 +3366,11 @@ UI_JS = r"""
     var rButtons = document.querySelectorAll(".pill-reason");
     for (var j = 0; j < rButtons.length; j += 1) {
       rButtons[j].addEventListener("click", function () {
-        toggleReasonTag(this.getAttribute("data-tag"));
+        if (hasCol("reason_code")) {
+          selectReasonCode(this.getAttribute("data-reason"));
+        } else {
+          toggleReasonTag(this.getAttribute("data-tag"));
+        }
       });
     }
 
@@ -3011,7 +3391,7 @@ UI_JS = r"""
       noteInput.addEventListener("focus", cancelAutoAdvance);
       noteInput.addEventListener("input", function () {
         var item = dataset.items[currentIndex];
-        itemStates[item.uid].note = noteInput.value;
+        itemStates[rowKeyForItem(item)].note = noteInput.value;
         updateNoteCounter();
         updateNoteButtonState(noteInput.value);
         persistState();
@@ -3089,7 +3469,7 @@ UI_JS = r"""
       openSheet("sheet-help");
     });
     document.getElementById("export-btn").addEventListener("click", function () {
-      var prog = Core.computeProgress(dataset.items, itemStates);
+      var prog = Core.computeProgress(dataset.items, itemStates, dataset);
       if (prog.unlabeled === 0) {
         viewMode = "finish";
         renderCurrentCard(false);
@@ -3245,11 +3625,22 @@ UI_JS = r"""
         } else {
           if (low === "y") { ev.preventDefault(); setLabel("true"); return; }
           if (low === "n") { ev.preventDefault(); setLabel("false"); return; }
-          if (low === "s") { ev.preventDefault(); toggleReasonTag("SUBSTANTIVE"); return; }
-          if (low === "b") { ev.preventDefault(); toggleReasonTag("BULK"); return; }
-          if (low === "q") { ev.preventDefault(); toggleReasonTag("QUOTED"); return; }
-          if (low === "p") { ev.preventDefault(); toggleReasonTag("PASSING"); return; }
-          if (low === "o") { ev.preventDefault(); toggleReasonTag("OTHER"); return; }
+          if (hasCol("reason_code")) {
+            if (low === "s") { ev.preventDefault(); selectReasonCode("SUBSTANTIVE"); return; }
+            if (low === "a") { ev.preventDefault(); selectReasonCode("BOT"); return; }
+            if (low === "k") { ev.preventDefault(); selectReasonCode("KEY"); return; }
+            if (low === "q") { ev.preventDefault(); selectReasonCode("QUOTED"); return; }
+            if (low === "h") { ev.preventDefault(); selectReasonCode("HIJACK"); return; }
+            if (low === "b") { ev.preventDefault(); selectReasonCode("BULK"); return; }
+            if (low === "p") { ev.preventDefault(); selectReasonCode("PASSING"); return; }
+            if (low === "o") { ev.preventDefault(); selectReasonCode("OTHER"); return; }
+          } else {
+            if (low === "s") { ev.preventDefault(); toggleReasonTag("SUBSTANTIVE"); return; }
+            if (low === "b") { ev.preventDefault(); toggleReasonTag("BULK"); return; }
+            if (low === "q") { ev.preventDefault(); toggleReasonTag("QUOTED"); return; }
+            if (low === "p") { ev.preventDefault(); toggleReasonTag("PASSING"); return; }
+            if (low === "o") { ev.preventDefault(); toggleReasonTag("OTHER"); return; }
+          }
         }
         if (low === "u") { ev.preventDefault(); toggleUnsure(); return; }
         if (k === "ArrowLeft") { ev.preventDefault(); goRelative(-1); return; }
@@ -3315,7 +3706,7 @@ UI_JS = r"""
     setupResumeFlow();
     setupEvents();
 
-    var prog = Core.computeProgress(dataset.items || [], itemStates);
+    var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
     if (prog.total > 0 && prog.labeled === prog.total) {
       lastMilestones = { 25: true, 50: true, 75: true, 100: true };
     }
@@ -3437,16 +3828,18 @@ def build_guide_html(mode: str) -> str:
   </ul>
 </div>
 <details class="guide-acc" open>
-  <summary>Reason pills (stored inside Note)</summary>
+  <summary>Reason codes (reason_code column)</summary>
   <ul class="rule-list">
-    <li><span class="rule-pill">SUBSTANTIVE</span> Own prose substantively discusses
-      this ticket (L3).</li>
-    <li><span class="rule-pill">BULK</span> Multi-key list, changelog, or release vote
-      summary (L4).</li>
-    <li><span class="rule-pill">QUOTED</span> Only in quoted reply, signature, or footer (L6).</li>
-    <li><span class="rule-pill">PASSING</span> Brief precedent or "see also" mention only (L5).</li>
-    <li><span class="rule-pill">OTHER</span> Bot, key mismatch, hijacked thread, or
-      undecided (L1, L2, L7, L8).</li>
+    <li><span class="rule-pill">SUBSTANTIVE</span> Yes, own prose discusses this ticket (L3).</li>
+    <li><span class="rule-pill">BOT</span> No, automated bot sender (L1).</li>
+    <li><span class="rule-pill">KEY</span> No, key digits or project mismatch (L2).</li>
+    <li><span class="rule-pill">QUOTED</span> No, only in quote, signature, or bare URL (L6).</li>
+    <li><span class="rule-pill">HIJACK</span> No, subject mentions key, body is off-topic (L7).</li>
+    <li><span class="rule-pill">BULK</span> No, multi-key list, changelog,
+      or release vote (L4).</li>
+    <li><span class="rule-pill">PASSING</span> No, brief precedent or
+      "see also" mention only (L5).</li>
+    <li><span class="rule-pill">OTHER</span> No + unsure=1, undecided after context check (L8).</li>
   </ul>
 </details>
 """

@@ -560,6 +560,7 @@ def _cmd_annotate_links_sample(args: argparse.Namespace) -> int:
         links_path=_resolve_path(args.links, root),
         out_dir=_resolve_path(args.out_dir, root),
         n_total=args.n_total,
+        n_double=args.n_double,
         link_type=args.link_type,
         exclude_key_path=(
             _resolve_path(args.exclude_key, root) if args.exclude_key is not None else None
@@ -567,6 +568,8 @@ def _cmd_annotate_links_sample(args: argparse.Namespace) -> int:
         seed=args.seed,
         max_chars=args.max_chars,
         mail_dir=_resolve_path(args.mail_dir, root),
+        jira_dir=_resolve_path(args.jira_dir, root),
+        require_ticket_metadata=not args.allow_missing_ticket_metadata,
         render_html=not args.no_ui,
         batch_size=args.batch_size,
         root=root,
@@ -1164,6 +1167,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     links_sample.add_argument("--n-total", type=int, default=None, help="Total links to sample")
     links_sample.add_argument(
+        "--n-double",
+        type=int,
+        default=0,
+        help="Double-annotated link count (default 0; when > 0, (n_total - n_double) must be even)",
+    )
+    links_sample.add_argument(
         "--link-type",
         choices=["all", "subject_key", "body_key"],
         default="all",
@@ -1191,6 +1200,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--mail-dir",
         default="data/raw/mail",
         help="Raw .mbox directory for email Subject lookup (optional; defaults to blank if absent)",
+    )
+    links_sample.add_argument(
+        "--jira-dir",
+        default="data/raw/jira",
+        help="Raw JIRA JSON/JSONL directory for ticket title and description lookup",
+    )
+    links_sample.add_argument(
+        "--allow-missing-ticket-metadata",
+        action="store_true",
+        help="Allow blank ticket metadata when a ticket key is missing from --jira-dir",
     )
     links_sample.add_argument(
         "--no-ui",
