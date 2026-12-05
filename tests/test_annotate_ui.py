@@ -24,6 +24,7 @@ from sthm.annotate.ui import (
     CSP_POLICY,
     DATA_PAYLOAD_KEYS,
     DEFAULT_PREFS,
+    LINK_NO_REASON_DETAILS,
     REASON_TAGS,
     THEME_TOKENS,
     contrast_ratio,
@@ -257,10 +258,40 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     assert "hidden" in (min_parser.elements_by_id["note-toggle-btn"].get("class") or "")
     assert "hidden" in (min_parser.elements_by_id["unsure-btn"].get("class") or "")
 
+    # Verify simplified plain-English controls and clutter removal
+    for plain_label in (
+        "To do",
+        "Text size",
+        "Help",
+        "Download my answers",
+        "Something looks unusual?",
+        "Next unanswered",
+        "Previous",
+        "Next item",
+        "Saved on this device",
+    ):
+        assert plain_label in html_a
+        assert plain_label in link_html
+    assert 'id="constellation-btn"' not in html_a
+    assert 'id="item-jump-btn"' not in html_a
+    assert 'id="item-jump-input"' not in html_a
+    for required_id in (
+        "help-overview-btn",
+        "sheet-constellation",
+        "item-counter",
+        "view-practice",
+    ):
+        assert required_id in parser.elements_by_id
+    assert 'data-anomaly="PREPROC"' in html_a
+    assert 'data-anomaly="LANG"' in html_a
+    assert 'data-anomaly="BOT"' in html_a
+
     # Verify note hints, display toggles, card-body scroll, and resize listener
-    sent_note_hint = "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
+    sent_note_hint = (
+        "Optional extra detail (max 140 characters). Checked boxes above are saved automatically."
+    )
     canon_links_note_hint = (
-        "Optional note for edge cases or context (reason code is saved in reason_code column)."
+        "Optional note for unusual formatting or edge cases (max 140 characters)."
     )
     assert sent_note_hint in html_a
     assert canon_links_note_hint not in html_a
@@ -328,13 +359,21 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     assert DEFAULT_PREFS["auto_advance"] is False
 
     out_s = tmp_path / "s_guard.html"
+    out_l = tmp_path / "l_guard.html"
     render_demo_annotator_html("sentiment", out_path=out_s)
+    render_demo_annotator_html("links", out_path=out_l)
     html_s = out_s.read_text(encoding="ascii")
+    html_l = out_l.read_text(encoding="ascii")
 
     assert "prefers-reduced-motion" in html_s
     assert "forced-colors" in html_s
     assert 'lang="en"' in html_s
     assert 'href="#main-card"' in html_s
+    assert "most messages are neutral" not in html_s.lower()
+    assert "estimated time" not in html_s.lower()
+    assert "no AI tools" in html_s
+    assert "independently" in html_s
+    assert "Do not search online" in html_s
 
     parser = _ScriptAndMetaParser()
     parser.feed(html_s)
@@ -342,18 +381,50 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     for req_role in ("tablist", "radiogroup", "progressbar", "status"):
         assert req_role in parser.roles
     assert "#main-card" in parser.links
+    assert "view-practice" in parser.elements_by_id
+
+    payload_s = json.loads(parser.sthm_data_blocks[0])
+    sent_uids = {item["uid"] for item in payload_s["items"]}
+    assert "The service crashes during startup with a null configuration." not in {
+        item["scored_text"] for item in payload_s["items"]
+    }
+    assert len(sent_uids) == 14
 
     sent_guide = build_guide_html("sentiment")
+    assert "most messages are neutral" not in sent_guide.lower()
+    assert "hedged regret" in sent_guide.lower()
+    assert "unfortunately" in sent_guide.lower()
+    assert "intended polarity" in sent_guide.lower()
+    assert "sarcasm" in sent_guide.lower()
+    assert "<summary>Full rulebook (optional reference)</summary>" in sent_guide
+    assert '<details class="guide-acc" open>' not in sent_guide
     for idx in range(1, 13):
         assert f"R{idx}" in sent_guide
     assert "technical vocabulary" in sent_guide.lower()
     assert "frustration" in sent_guide.lower()
 
     link_guide = build_guide_html("links")
+    assert "<summary>Full rulebook (optional reference)</summary>" in link_guide
+    assert '<details class="guide-acc" open>' not in link_guide
     for idx in range(1, 9):
         assert f"L{idx}" in link_guide
     for tag in REASON_TAGS:
         assert tag in link_guide
+
+    assert 'data-reason-map="SUBSTANTIVE"' in html_l
+    assert 'data-reason-map="OTHER"' in html_l
+    assert "I cannot tell from the information provided" in html_l
+    for code, _shortcut, plain_lbl, plain_desc in LINK_NO_REASON_DETAILS:
+        assert f'data-reason="{code}"' in html_l
+        assert f'<span class="reason-card-title">{plain_lbl}</span>' in html_l
+        assert f'<span class="reason-card-desc">{plain_desc}</span>' in html_l
+
+    l_parser = _ScriptAndMetaParser()
+    l_parser.feed(html_l)
+    l_parser.close()
+    assert "view-practice" in l_parser.elements_by_id
+    payload_l = json.loads(l_parser.sthm_data_blocks[0])
+    assert "HDFS-204" not in {item["ticket_key"] for item in payload_l["items"]}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node executable not on PATH")
@@ -610,6 +681,53 @@ assert.strictEqual(throwingStore.set("k", "v").ok, false);
 assert.strictEqual(throwingStore.remove("k").ok, false);
 const getterThrows = Core.createStorageAdapter(function () { throw new Error("blocked"); });
 assert.strictEqual(getterThrows.get("k").ok, false);
+
+// 8. Sentiment anomaly codes round-trip in note column without extra CSV columns
+const p1 = Core.parseSentimentNoteCodes("bot preproc extra detail on R5");
+assert.deepStrictEqual(p1.codes, ["PREPROC", "BOT"]);
+assert.strictEqual(p1.freeText, "extra detail on R5");
+assert.strictEqual(
+  Core.composeSentimentNoteCodes(p1.codes, p1.freeText),
+  "PREPROC BOT extra detail on R5"
+);
+const p2 = Core.parseSentimentNoteCodes("[LANG]; [PREPROC]: non-english quote");
+assert.deepStrictEqual(p2.codes, ["PREPROC", "LANG"]);
+assert.strictEqual(p2.freeText, "non-english quote");
+const p3 = Core.parseSentimentNoteCodes("Mentioned BOT later in R5 note");
+assert.deepStrictEqual(p3.codes, []);
+assert.strictEqual(p3.freeText, "Mentioned BOT later in R5 note");
+
+const sentCols = ["item_id", "uid", "channel", "scored_text", "sentiment", "unsure", "note"];
+const sentDs = {
+  mode: "sentiment",
+  columns: sentCols,
+  items: [
+    {
+      item_id: "ANN-0001",
+      uid: "u_sent_1",
+      channel: "email",
+      scored_text: "Log text.",
+      sentiment: "neutral",
+      unsure: "1",
+      note: "BOT PREPROC quoted notice"
+    }
+  ]
+};
+const sentState = {
+  "ANN-0001": Core.extractItemStateFromRow(sentDs, sentDs.items[0])
+};
+assert.deepStrictEqual(sentState["ANN-0001"].anomaly_codes, ["PREPROC", "BOT"]);
+assert.strictEqual(sentState["ANN-0001"].note, "quoted notice");
+const sentExport = Core.buildExportRows(sentDs, sentState);
+assert.strictEqual(sentExport[0].note, "PREPROC BOT quoted notice");
+const sentCsv = Core.serializeCsv(sentCols, sentExport);
+const blankSentState = {
+  "ANN-0001": { label: "", unsure: "", reason_code: "", tags: [], anomaly_codes: [], note: "" }
+};
+const sentMerged = Core.mergeResumeCsv(sentDs, blankSentState, sentCsv);
+assert.strictEqual(sentMerged.ok, true);
+assert.deepStrictEqual(sentMerged.useCsvStates["ANN-0001"].anomaly_codes, ["PREPROC", "BOT"]);
+assert.strictEqual(sentMerged.useCsvStates["ANN-0001"].note, "quoted notice");
 console.log("NODE_CORE_OK");
 """,
         encoding="utf-8",

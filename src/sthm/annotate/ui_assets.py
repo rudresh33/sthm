@@ -582,40 +582,40 @@ body.focus-mode.is-idle .guide-rail {
   flex-wrap: wrap;
 }
 
-.item-jump-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 4px 10px;
-  min-height: 32px;
-  border-radius: 999px;
+.item-counter {
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  position: relative;
-}
-.item-jump-btn::after {
-  content: "";
-  position: absolute;
-  inset: -6px -4px;
-}
-.item-jump-btn:hover {
-  background: var(--sunken);
-  color: var(--ink);
-  border-color: var(--hairline);
 }
 
-.item-jump-input {
-  width: 84px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  background: var(--surface);
-  color: var(--ink);
+.practice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  min-height: 32px;
+  flex-wrap: wrap;
+}
+
+.protocol-box {
+  text-align: left;
+  max-width: 52ch;
+  margin: 0 auto 18px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--sunken);
+  border: 1px solid var(--hairline);
   font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  color: var(--ink2);
+}
+.protocol-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.protocol-box li {
+  margin: 4px 0;
 }
 
 /* Stable height message card */
@@ -656,11 +656,37 @@ body.focus-mode.is-idle .guide-rail {
   to { opacity: 1; transform: translateY(0); }
 }
 
+.card.practice-card {
+  height: auto;
+  min-height: 170px;
+  max-height: 320px;
+}
+
 .ticket-pin {
   padding: 14px 28px 12px;
   border-bottom: 1px solid var(--hairline);
   background: var(--sunken);
   flex-shrink: 0;
+}
+
+.ticket-pin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.ticket-pin-head .eyebrow {
+  margin-bottom: 0;
+}
+
+.body-eyebrow-bar {
+  padding: 10px 28px 0;
+  flex-shrink: 0;
+}
+.body-eyebrow-bar .eyebrow {
+  margin-bottom: 0;
 }
 
 .ticket-title {
@@ -786,6 +812,19 @@ mark.key-mark {
   margin-top: 16px;
 }
 
+.decision-prompt {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.decision-helper {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
 .hero-grid {
   display: grid;
   gap: 12px;
@@ -795,7 +834,7 @@ mark.key-mark {
 
 .hero-btn {
   position: relative;
-  min-height: 68px;
+  min-height: 72px;
   padding: 12px 16px;
   border-radius: 18px;
   border: 1px solid var(--border);
@@ -805,11 +844,39 @@ mark.key-mark {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  text-align: left;
   font-size: 15px;
   font-weight: 600;
   transition: transform var(--dur-fast) var(--ease),
     background-color var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease), box-shadow var(--dur-mid) var(--ease);
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hero-label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.hero-sub {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  opacity: 0.92;
+}
+
+.hero-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .hero-btn:hover { transform: translateY(-1px); }
@@ -892,6 +959,136 @@ mark.key-mark {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.reason-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.reason-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+.reason-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.reason-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.reason-card:hover {
+  background: var(--sunken);
+}
+
+.reason-card[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.reason-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reason-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.reason-card-desc {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+
+.reason-card[aria-pressed="true"] .reason-card-desc {
+  color: var(--on-accent);
+  opacity: 0.92;
+}
+
+.reason-card[aria-pressed="true"] .keycap {
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.anomaly-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.anomaly-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.anomaly-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.contrast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contrast-row {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.contrast-quote {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.contrast-label {
+  display: block;
+  font-size: 12px;
+  color: var(--ink2);
+  line-height: 1.35;
 }
 
 .note-drawer {
@@ -1251,14 +1448,21 @@ details.guide-acc summary {
   .ribbon-wrap { padding: 8px 12px 4px; }
   .workspace { padding: 8px 12px 150px; }
   .card { height: clamp(260px, 42vh, 380px); border-radius: 18px; }
+  .card.practice-card { height: auto; }
   .card-body { padding: 18px 16px; }
-  .subject-pin { padding: 14px 16px 12px; }
-  .hero-grid.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ticket-pin, .subject-pin { padding: 14px 16px 12px; }
+  .body-eyebrow-bar { padding: 10px 16px 0; }
+  .hero-grid.cols-3,
+  .hero-grid.cols-2,
+  .reason-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
   .hero-btn {
-    min-height: 60px;
-    padding: 10px;
-    font-size: 13px;
-    justify-content: center;
+    min-height: 64px;
+    padding: 10px 14px;
+    font-size: 14px;
+    justify-content: space-between;
   }
   .action-dock {
     position: sticky;
@@ -1316,7 +1520,8 @@ details.guide-acc summary {
   .hero-btn[aria-checked="true"],
   .pill-primary,
   .pill-toggle[aria-pressed="true"],
-  .pill-reason[aria-pressed="true"] {
+  .pill-reason[aria-pressed="true"],
+  .reason-card[aria-pressed="true"] {
     background: Highlight;
     color: HighlightText;
     border-color: Highlight;
@@ -1407,6 +1612,12 @@ CORE_JS = r"""
     "BOT", "KEY", "QUOTED", "HIJACK", "BULK", "PASSING"
   ];
   var SENTIMENT_LABELS = ["negative", "neutral", "positive"];
+  var SENTIMENT_ANOMALY_CODES = ["PREPROC", "LANG", "BOT"];
+  var SENTIMENT_ANOMALY_MAP = {
+    "PREPROC": true,
+    "LANG": true,
+    "BOT": true
+  };
   var TRUE_TOKENS = { "true": true, "1": true, "yes": true, "y": true, "t": true };
   var FALSE_TOKENS = { "false": true, "0": true, "no": true, "n": true, "f": true };
 
@@ -1634,6 +1845,86 @@ CORE_JS = r"""
     return prefix + " " + body;
   }
 
+  function isSentimentCodeSep(ch) {
+    return ch === " " || ch === "\t" || ch === "," || ch === ";" || ch === ":";
+  }
+
+  function parseSentimentNoteCodes(noteText) {
+    var raw = noteText === null || noteText === undefined ? "" : String(noteText);
+    var n = raw.length;
+    var idx = 0;
+    var seen = {};
+    var foundCount = 0;
+
+    while (idx < n) {
+      var scan = idx;
+      while (scan < n && isSentimentCodeSep(raw.charAt(scan))) {
+        scan += 1;
+      }
+      if (scan >= n) break;
+
+      var token = "";
+      var nextPos = scan;
+      if (raw.charAt(scan) === "[") {
+        var closeIdx = raw.indexOf("]", scan + 1);
+        if (closeIdx === -1) break;
+        token = raw.slice(scan + 1, closeIdx).trim().toUpperCase();
+        nextPos = closeIdx + 1;
+      } else {
+        var endPos = scan;
+        while (endPos < n && !isSentimentCodeSep(raw.charAt(endPos))) {
+          endPos += 1;
+        }
+        token = raw.slice(scan, endPos).toUpperCase();
+        nextPos = endPos;
+      }
+
+      if (!SENTIMENT_ANOMALY_MAP[token]) {
+        break;
+      }
+      if (!seen[token]) {
+        seen[token] = true;
+      }
+      foundCount += 1;
+      idx = nextPos;
+      while (idx < n && isSentimentCodeSep(raw.charAt(idx))) {
+        idx += 1;
+      }
+    }
+
+    var canonical = [];
+    for (var k = 0; k < SENTIMENT_ANOMALY_CODES.length; k += 1) {
+      var code = SENTIMENT_ANOMALY_CODES[k];
+      if (seen[code]) canonical.push(code);
+    }
+    var rest = foundCount > 0 ? raw.slice(idx) : raw;
+    return { codes: canonical, freeText: rest };
+  }
+
+  function composeSentimentNoteCodes(codes, freeText) {
+    var codeSet = {};
+    var codeList = codes || [];
+    for (var i = 0; i < codeList.length; i += 1) {
+      var upper = String(codeList[i] || "").trim().toUpperCase();
+      if (SENTIMENT_ANOMALY_MAP[upper]) {
+        codeSet[upper] = true;
+      }
+    }
+    var prefixParts = [];
+    for (var j = 0; j < SENTIMENT_ANOMALY_CODES.length; j += 1) {
+      var code = SENTIMENT_ANOMALY_CODES[j];
+      if (codeSet[code]) {
+        prefixParts.push(code);
+      }
+    }
+    var body = freeText === null || freeText === undefined ? "" : String(freeText);
+    if (prefixParts.length === 0) return body;
+    var prefix = prefixParts.join(" ");
+    var bodyTrimmedLeft = body.replace(/^[\s,;]+/, "");
+    if (!bodyTrimmedLeft) return prefix;
+    return prefix + " " + bodyTrimmedLeft;
+  }
+
   function makeStateKey(sheetName, datasetHash) {
     return "sthm:annot:" + String(sheetName || "sheet") + ":" + String(datasetHash || "0");
   }
@@ -1848,6 +2139,7 @@ CORE_JS = r"""
       reasonCode = rc === null ? "" : rc;
     }
     var tags = [];
+    var anomalyCodes = [];
     var freeNote = "";
     if (hasCol(columns, "note") && Object.prototype.hasOwnProperty.call(rowObj, "note")) {
       var rawNote = String(rowObj.note || "");
@@ -1855,6 +2147,10 @@ CORE_JS = r"""
         var parsedNote = parseNoteTags(rawNote, dataset.reason_tags);
         tags = parsedNote.tags;
         freeNote = parsedNote.freeText;
+      } else if (mode === "sentiment") {
+        var parsedSent = parseSentimentNoteCodes(rawNote);
+        anomalyCodes = parsedSent.codes;
+        freeNote = parsedSent.freeText;
       } else {
         freeNote = rawNote;
       }
@@ -1864,6 +2160,7 @@ CORE_JS = r"""
       unsure: unsure,
       reason_code: reasonCode,
       tags: tags,
+      anomaly_codes: anomalyCodes,
       note: freeNote
     };
   }
@@ -1879,6 +2176,7 @@ CORE_JS = r"""
         unsure: s.unsure || "",
         reason_code: s.reason_code || "",
         tags: (s.tags || []).slice(),
+        anomaly_codes: (s.anomaly_codes || []).slice(),
         note: s.note || ""
       };
     }
@@ -2058,6 +2356,7 @@ CORE_JS = r"""
       }
 
       var nextTags = [];
+      var nextAnomalies = [];
       var nextNote = "";
       if (hasNote) {
         var rawNote = String(csvRow.note || "");
@@ -2065,21 +2364,38 @@ CORE_JS = r"""
           var pn = parseNoteTags(rawNote, dataset.reason_tags);
           nextTags = pn.tags;
           nextNote = pn.freeText;
+        } else if (mode === "sentiment") {
+          var ps = parseSentimentNoteCodes(rawNote);
+          nextAnomalies = ps.codes;
+          nextNote = ps.freeText;
         } else {
           nextNote = rawNote;
         }
       }
 
       var cur = currentStates[rowKey] || {
-        label: "", unsure: "", reason_code: "", tags: [], note: ""
+        label: "", unsure: "", reason_code: "", tags: [], anomaly_codes: [], note: ""
       };
       var csvNonEmpty = Boolean(
-        normLabel || normUnsure || normReason || nextTags.length > 0 || nextNote
+        normLabel ||
+        normUnsure ||
+        normReason ||
+        nextTags.length > 0 ||
+        nextAnomalies.length > 0 ||
+        nextNote
       );
       var curNonEmpty = Boolean(
-        cur.label || cur.unsure || cur.reason_code || (cur.tags && cur.tags.length > 0) || cur.note
+        cur.label ||
+        cur.unsure ||
+        cur.reason_code ||
+        (cur.tags && cur.tags.length > 0) ||
+        (cur.anomaly_codes && cur.anomaly_codes.length > 0) ||
+        cur.note
       );
       var mergedTags = nextTags.length > 0 ? nextTags : (cur.tags || []).slice();
+      var mergedAnomalies = nextAnomalies.length > 0
+        ? nextAnomalies
+        : (cur.anomaly_codes || []).slice();
 
       var nextRc = normReason || cur.reason_code || "";
       if (csvNonEmpty) {
@@ -2088,6 +2404,7 @@ CORE_JS = r"""
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
           reason_code: hasReasonCode ? nextRc : (cur.reason_code || ""),
           tags: hasNote ? mergedTags : (cur.tags || []).slice(),
+          anomaly_codes: hasNote ? mergedAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
       }
@@ -2108,6 +2425,7 @@ CORE_JS = r"""
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
           reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
           tags: hasNote ? mergedTags : (cur.tags || []).slice(),
+          anomaly_codes: hasNote ? mergedAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
         filledCount += 1;
@@ -2120,6 +2438,7 @@ CORE_JS = r"""
           unsure: hasUnsure ? normUnsure : (cur.unsure || ""),
           reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
           tags: hasNote ? nextTags : (cur.tags || []).slice(),
+          anomaly_codes: hasNote ? nextAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? nextNote : (cur.note || "")
         };
         filledCount += 1;
@@ -2178,7 +2497,7 @@ CORE_JS = r"""
       var src = items[i];
       var rk = getRowKey(src, mode);
       var st = states[rk] || {
-        label: "", unsure: "", reason_code: "", tags: [], note: ""
+        label: "", unsure: "", reason_code: "", tags: [], anomaly_codes: [], note: ""
       };
       var rowObj = {};
       for (var c = 0; c < columns.length; c += 1) {
@@ -2190,9 +2509,13 @@ CORE_JS = r"""
         } else if (col === "reason_code" && hasReasonCode) {
           rowObj[col] = st.reason_code || "";
         } else if (col === "note" && hasNote) {
-          rowObj[col] = (mode === "links" && !hasReasonCode)
-            ? composeNoteTags(st.tags || [], st.note || "", dataset.reason_tags)
-            : (st.note || "");
+          if (mode === "links" && !hasReasonCode) {
+            rowObj[col] = composeNoteTags(st.tags || [], st.note || "", dataset.reason_tags);
+          } else if (mode === "sentiment") {
+            rowObj[col] = composeSentimentNoteCodes(st.anomaly_codes || [], st.note || "");
+          } else {
+            rowObj[col] = st.note || "";
+          }
         } else {
           rowObj[col] = Object.prototype.hasOwnProperty.call(src, col) ? src[col] : "";
         }
@@ -2217,6 +2540,7 @@ CORE_JS = r"""
     LINK_REASON_CODES: LINK_REASON_CODES,
     LINK_NO_DEFINITE_REASON_CODES: LINK_NO_DEFINITE_REASON_CODES,
     SENTIMENT_LABELS: SENTIMENT_LABELS,
+    SENTIMENT_ANOMALY_CODES: SENTIMENT_ANOMALY_CODES,
     getRowKey: getRowKey,
     normalizeReasonCode: normalizeReasonCode,
     validateLinkDecision: validateLinkDecision,
@@ -2226,6 +2550,8 @@ CORE_JS = r"""
     splitTicketMatches: splitTicketMatches,
     parseNoteTags: parseNoteTags,
     composeNoteTags: composeNoteTags,
+    parseSentimentNoteCodes: parseSentimentNoteCodes,
+    composeSentimentNoteCodes: composeSentimentNoteCodes,
     makeStateKey: makeStateKey,
     makePrefsKey: makePrefsKey,
     createStorageAdapter: createStorageAdapter,
@@ -2292,6 +2618,136 @@ UI_JS = r"""
   var lastFocusBeforeDialog = null;
   var pendingConflictMerge = null;
   var viewMode = "welcome";
+  var practiceIndex = 0;
+  var practiceAnswered = false;
+  var practicePendingNo = false;
+
+  var PLAIN_REASON_NAMES = {
+    "SUBSTANTIVE": "Yes, discusses this ticket",
+    "BOT": "Automated notification",
+    "KEY": "Wrong ticket number",
+    "QUOTED": "Quoted, footer, or bare link only",
+    "HIJACK": "Subject only, different topic",
+    "BULK": "Bulk list of tickets",
+    "PASSING": "Brief passing mention",
+    "OTHER": "Cannot tell from the information provided"
+  };
+
+  var PRACTICE_REASON_CARDS = [
+    {
+      code: "BOT",
+      label: "Automated notification",
+      desc: "Sent by a bot, build system, or JIRA notice."
+    },
+    {
+      code: "KEY",
+      label: "Wrong ticket number",
+      desc: "The number does not exactly match this ticket."
+    },
+    {
+      code: "QUOTED",
+      label: "Quoted, footer, or bare link only",
+      desc: "Appears only in quoted replies, signatures, footers, or a URL line."
+    },
+    {
+      code: "HIJACK",
+      label: "Subject only, different topic",
+      desc: "Subject mentions the ticket, but the message discusses something else."
+    },
+    {
+      code: "BULK",
+      label: "Bulk list of tickets",
+      desc: "Appears in a list of 3 or more tickets with no individual discussion."
+    },
+    {
+      code: "PASSING",
+      label: "Brief passing mention",
+      desc: "Cited only as an example, precedent, or \"see also\"."
+    }
+  ];
+
+  var PRACTICE_DATA = {
+    sentiment: [
+      {
+        body: "The service crashes during startup with a null configuration.",
+        answer: "neutral",
+        explain:
+          "Technical crash words describe system behavior without personal emotion, " +
+          "so this is Neutral (R3)."
+      },
+      {
+        body: "I disagree with this change because it breaks older versions.",
+        answer: "neutral",
+        explain:
+          "A calm, specific technical disagreement without personal frustration " +
+          "stays Neutral (R5)."
+      },
+      {
+        body: "I am exhausted by having to fix this again.",
+        answer: "negative",
+        explain: "Explicit personal frustration or exhaustion passes the Negative threshold (R6)."
+      },
+      {
+        body: "Excellent work! This is a huge improvement.",
+        answer: "positive",
+        explain: "Strong praise and enthusiasm beyond routine politeness is Positive (R7)."
+      }
+    ],
+    links: [
+      {
+        ticket_key: "HDFS-204",
+        ticket_title: "Reduce lock wait time in block scanner",
+        email_subject: "Re: HDFS-204 lock wait benchmark",
+        email_body:
+          "I ran the v2 patch with 200 concurrent readers on HDFS-204. " +
+          "Throughput improved by 14 percent.",
+        answer_label: "true",
+        answer_reason: "SUBSTANTIVE",
+        explain:
+          "Yes, the email's own prose shares results about this specific " +
+          "ticket's patch (L3)."
+      },
+      {
+        ticket_key: "YARN-318",
+        ticket_title: "Clean up stale container tokens",
+        email_subject: "[VOTE] Release candidate RC1",
+        email_body:
+          "Included tickets in RC1: HADOOP-101, HDFS-202, YARN-318, MAPREDUCE-405, " +
+          "YARN-412. Please reply with your vote.",
+        answer_label: "false",
+        answer_reason: "BULK",
+        explain:
+          "No (Bulk list of tickets): this ticket appears inside a list of 5 tickets " +
+          "with no individual discussion (L4)."
+      },
+      {
+        ticket_key: "MAPREDUCE-512",
+        ticket_title: "Fix shuffle retry timer overflow",
+        email_subject: "Re: MAPREDUCE-512",
+        email_body:
+          "Folks, the community meetup shifts to Thursday afternoon. " +
+          "Please reply if you need vegetarian lunch.",
+        answer_label: "false",
+        answer_reason: "HIJACK",
+        explain:
+          "No (Subject only, different topic): the subject names the ticket, while " +
+          "the message is about an unrelated meetup (L7)."
+      },
+      {
+        ticket_key: "HADOOP-609",
+        ticket_title: "Clarify timeout configuration warning",
+        email_subject: "Re: Retry backoff defaults",
+        email_body:
+          "We saw a similar timeout pattern in HADOOP-609 last year, " +
+          "so let us keep a cautious default here.",
+        answer_label: "false",
+        answer_reason: "PASSING",
+        explain:
+          "No (Brief passing mention): this ticket is cited only as brief precedent " +
+          "without discussing its own work (L5)."
+      }
+    ]
+  };
 
   function hasCol(name) {
     return (dataset.columns || []).indexOf(name) !== -1;
@@ -2341,12 +2797,22 @@ UI_JS = r"""
           var rk = rowKeys[j];
           if (Object.prototype.hasOwnProperty.call(itemStates, rk)) {
             var entry = saved.states[rk];
+            var entryNote = entry.note || "";
+            var entryAnomalies = Array.isArray(entry.anomaly_codes)
+              ? entry.anomaly_codes.slice()
+              : [];
+            if (dataset.mode === "sentiment" && !Array.isArray(entry.anomaly_codes) && entryNote) {
+              var migrated = Core.parseSentimentNoteCodes(entryNote);
+              entryAnomalies = migrated.codes;
+              entryNote = migrated.freeText;
+            }
             itemStates[rk] = {
               label: entry.label || "",
               unsure: entry.unsure || "",
               reason_code: entry.reason_code || "",
               tags: Array.isArray(entry.tags) ? entry.tags.slice() : [],
-              note: entry.note || ""
+              anomaly_codes: entryAnomalies,
+              note: entryNote
             };
           }
         }
@@ -2472,7 +2938,9 @@ UI_JS = r"""
       pill.classList.remove("hidden");
       banner.classList.add("hidden");
     } else {
-      pill.classList.add("hidden");
+      pill.textContent = "Saved on this device";
+      pill.className = "pill";
+      pill.classList.remove("hidden");
       banner.classList.add("hidden");
     }
   }
@@ -2516,7 +2984,7 @@ UI_JS = r"""
         );
         segs[s].classList.toggle("just-done", justDone);
       }
-      rText.textContent = String(prog.labeled) + " / " + String(prog.total) + " labeled";
+      rText.textContent = String(prog.labeled) + " / " + String(prog.total) + " answered";
     }
   }
 
@@ -2555,16 +3023,196 @@ UI_JS = r"""
     return String(raw || "");
   }
 
+  function openPractice() {
+    practiceIndex = 0;
+    practiceAnswered = false;
+    practicePendingNo = false;
+    viewMode = "practice";
+    renderCurrentCard(false);
+  }
+
+  function finishPracticeToReal() {
+    viewMode = "labeling";
+    renderCurrentCard(true);
+  }
+
+  function showPracticeFeedback(text) {
+    practiceAnswered = true;
+    var fb = document.getElementById("practice-feedback");
+    var fbText = document.getElementById("practice-feedback-text");
+    var nextBtn = document.getElementById("practice-next-btn");
+    var items = PRACTICE_DATA[dataset.mode] || [];
+    if (fbText) fbText.textContent = text;
+    if (fb) fb.classList.remove("hidden");
+    if (nextBtn) {
+      nextBtn.textContent = practiceIndex + 1 >= items.length
+        ? "Start real items"
+        : "Next example";
+    }
+  }
+
+  function renderPractice() {
+    var items = PRACTICE_DATA[dataset.mode] || [];
+    if (items.length === 0) {
+      finishPracticeToReal();
+      return;
+    }
+    var ex = items[practiceIndex];
+    var counter = document.getElementById("practice-counter");
+    if (counter) {
+      counter.textContent = "Example " + String(practiceIndex + 1) + " of " + String(items.length);
+    }
+
+    var pTicketPin = document.getElementById("practice-ticket-pin");
+    var pTicketBadge = document.getElementById("practice-ticket-badge");
+    var pTicketTitle = document.getElementById("practice-ticket-title");
+    var pSubjPin = document.getElementById("practice-subject-pin");
+    var pSubjText = document.getElementById("practice-subject-text");
+    var pBodyHeader = document.getElementById("practice-body-header");
+    var pBodyText = document.getElementById("practice-body-text");
+    var pPrompt = document.getElementById("practice-prompt");
+    var pActions = document.getElementById("practice-actions");
+    var pReasons = document.getElementById("practice-reasons");
+    var pFeedback = document.getElementById("practice-feedback");
+
+    if (pFeedback) pFeedback.classList.add("hidden");
+    clearChildren(pActions);
+    clearChildren(pReasons);
+    pReasons.classList.add("hidden");
+
+    if (dataset.mode === "links") {
+      pTicketPin.classList.remove("hidden");
+      pTicketBadge.textContent = ex.ticket_key;
+      pTicketTitle.textContent = ex.ticket_title;
+      pSubjPin.classList.remove("hidden");
+      appendHighlightedText(pSubjText, ex.email_subject, ex.ticket_key, true);
+      pBodyHeader.classList.remove("hidden");
+      appendHighlightedText(pBodyText, ex.email_body, ex.ticket_key, true);
+      pPrompt.textContent = "Does this email discuss the ticket shown above?";
+      pActions.className = "hero-grid cols-2";
+
+      var btnYes = el("button", "hero-btn");
+      btnYes.type = "button";
+      btnYes.setAttribute("data-tone", "pos");
+      var yesLeft = el("span", "hero-left");
+      var yesText = el("span", "hero-text");
+      yesText.appendChild(el("span", "hero-label", "Yes, it discusses this ticket"));
+      yesText.appendChild(
+        el("span", "hero-sub", "The email's own words discuss this ticket's work or status.")
+      );
+      yesLeft.appendChild(yesText);
+      btnYes.appendChild(yesLeft);
+      btnYes.addEventListener("click", function () {
+        practicePendingNo = false;
+        btnYes.setAttribute("aria-checked", "true");
+        btnNo.setAttribute("aria-checked", "false");
+        pReasons.classList.add("hidden");
+        showPracticeFeedback(ex.explain);
+      });
+
+      var btnNo = el("button", "hero-btn");
+      btnNo.type = "button";
+      btnNo.setAttribute("data-tone", "neg");
+      var noLeft = el("span", "hero-left");
+      var noText = el("span", "hero-text");
+      noText.appendChild(el("span", "hero-label", "No, not about this ticket"));
+      noText.appendChild(
+        el("span", "hero-sub", "The ticket number is incidental, quoted, automated, or unrelated.")
+      );
+      noLeft.appendChild(noText);
+      btnNo.appendChild(noLeft);
+      btnNo.addEventListener("click", function () {
+        practicePendingNo = true;
+        btnYes.setAttribute("aria-checked", "false");
+        btnNo.setAttribute("aria-checked", "true");
+        pReasons.classList.remove("hidden");
+      });
+
+      pActions.appendChild(btnYes);
+      pActions.appendChild(btnNo);
+
+      pReasons.appendChild(
+        el("div", "reason-panel-title", "Why is this email not about this ticket? Choose one:")
+      );
+      var rGrid = el("div", "reason-grid");
+      for (var ri = 0; ri < PRACTICE_REASON_CARDS.length; ri += 1) {
+        (function (cardInfo) {
+          var rcBtn = el("button", "reason-card pill-reason");
+          rcBtn.type = "button";
+          rcBtn.setAttribute("aria-pressed", "false");
+          rcBtn.setAttribute("title", cardInfo.desc);
+          var hd = el("span", "reason-card-head");
+          hd.appendChild(el("span", "reason-card-title", cardInfo.label));
+          rcBtn.appendChild(hd);
+          rcBtn.appendChild(el("span", "reason-card-desc", cardInfo.desc));
+          rcBtn.addEventListener("click", function () {
+            var allCards = rGrid.querySelectorAll(".reason-card");
+            for (var k = 0; k < allCards.length; k += 1) {
+              allCards[k].setAttribute("aria-pressed", "false");
+            }
+            rcBtn.setAttribute("aria-pressed", "true");
+            showPracticeFeedback(ex.explain);
+          });
+          rGrid.appendChild(rcBtn);
+        })(PRACTICE_REASON_CARDS[ri]);
+      }
+      pReasons.appendChild(rGrid);
+    } else {
+      pTicketPin.classList.add("hidden");
+      pSubjPin.classList.add("hidden");
+      pBodyHeader.classList.add("hidden");
+      clearChildren(pBodyText);
+      pBodyText.textContent = ex.body;
+      pPrompt.textContent = "How would you describe the author's tone?";
+      pActions.className = "hero-grid cols-3";
+
+      var toneChoices = [
+        { toneValue: "negative", tone: "neg", lbl: "Negative", sub: "Frustration or criticism" },
+        { toneValue: "neutral", tone: "neu", lbl: "Neutral", sub: "Factual or matter-of-fact" },
+        { toneValue: "positive", tone: "pos", lbl: "Positive", sub: "Warmth or praise" }
+      ];
+      for (var ti = 0; ti < toneChoices.length; ti += 1) {
+        (function (choice) {
+          var tBtn = el("button", "hero-btn");
+          tBtn.type = "button";
+          tBtn.setAttribute("data-tone", choice.tone);
+          tBtn.setAttribute("aria-checked", "false");
+          var left = el("span", "hero-left");
+          var txt = el("span", "hero-text");
+          txt.appendChild(el("span", "hero-label", choice.lbl));
+          txt.appendChild(el("span", "hero-sub", choice.sub));
+          left.appendChild(txt);
+          tBtn.appendChild(left);
+          tBtn.addEventListener("click", function () {
+            var allTones = pActions.querySelectorAll(".hero-btn");
+            for (var k = 0; k < allTones.length; k += 1) {
+              allTones[k].setAttribute("aria-checked", "false");
+            }
+            tBtn.setAttribute("aria-checked", "true");
+            showPracticeFeedback(ex.explain);
+          });
+          pActions.appendChild(tBtn);
+        })(toneChoices[ti]);
+      }
+    }
+  }
+
   function renderCurrentCard(animate, keepCurrent) {
     var stageLabeling = document.getElementById("view-labeling");
     var stageWelcome = document.getElementById("view-welcome");
+    var stagePractice = document.getElementById("view-practice");
     var stageFinish = document.getElementById("view-finish");
     stageWelcome.classList.toggle("hidden", viewMode !== "welcome");
+    if (stagePractice) stagePractice.classList.toggle("hidden", viewMode !== "practice");
     stageLabeling.classList.toggle("hidden", viewMode !== "labeling");
     stageFinish.classList.toggle("hidden", viewMode !== "finish");
 
     if (viewMode === "welcome") {
       renderWelcome();
+      return;
+    }
+    if (viewMode === "practice") {
+      renderPractice();
       return;
     }
     if (viewMode === "finish") {
@@ -2585,15 +3233,12 @@ UI_JS = r"""
 
     var item = dataset.items[currentIndex];
     var st = itemStates[rowKeyForItem(item)] || {
-      label: "", unsure: "", reason_code: "", tags: [], note: ""
+      label: "", unsure: "", reason_code: "", tags: [], anomaly_codes: [], note: ""
     };
 
     var metaPills = document.getElementById("card-meta-pills");
     clearChildren(metaPills);
 
-    if (dataset.mode === "links") {
-      metaPills.appendChild(el("span", "pill pill-gold", String(item.ticket_key || "")));
-    }
     var matchPlaceholder = null;
     if (dataset.mode === "links") {
       matchPlaceholder = el("span", "pill", "0 mentions");
@@ -2616,36 +3261,48 @@ UI_JS = r"""
     var statusState = st.unsure === "1" ? "unsure" : (completeNow ? "labeled" : "unlabeled");
     var statusText = st.unsure === "1"
       ? "Unsure"
-      : (completeNow ? "Labeled" : (st.label ? "Needs reason" : "Unlabeled"));
+      : (completeNow ? "Answered" : (st.label ? "Pick a reason" : "To do"));
     var statusPill = el("span", "pill pill-status");
     statusPill.setAttribute("data-state", statusState);
     statusPill.appendChild(el("span", "status-dot"));
     statusPill.appendChild(document.createTextNode(statusText));
     metaPills.appendChild(statusPill);
 
-    var jumpBtn = document.getElementById("item-jump-btn");
-    if (jumpBtn) {
-      jumpBtn.textContent = "Item " + String(currentIndex + 1);
+    var counterEl = document.getElementById("item-counter");
+    if (counterEl) {
+      var counterNoun = dataset.mode === "links" ? "Email " : "Message ";
+      counterEl.textContent = counterNoun + String(currentIndex + 1) +
+        " of " + String(dataset.items.length);
     }
 
     var ticketPin = document.getElementById("ticket-context-pin");
+    var ticketBadge = document.getElementById("ticket-key-badge");
     var ticketTitleEl = document.getElementById("ticket-title");
     var ticketDescEl = document.getElementById("ticket-desc");
-    var hasTicketMeta = dataset.mode === "links" && (
-      hasCol("ticket_title") || hasCol("ticket_description_excerpt")
-    );
-    if (ticketPin && ticketTitleEl && ticketDescEl) {
-      if (hasTicketMeta) {
+    if (ticketPin) {
+      if (dataset.mode === "links") {
         ticketPin.classList.remove("hidden");
-        var titleStr = String(item.ticket_title || "");
-        var descStr = String(item.ticket_description_excerpt || "");
-        ticketTitleEl.textContent = titleStr;
-        ticketTitleEl.classList.toggle("hidden", !titleStr);
-        ticketDescEl.textContent = descStr;
-        ticketDescEl.classList.toggle("hidden", !descStr.trim());
+        if (ticketBadge) ticketBadge.textContent = String(item.ticket_key || "");
+        var titleStr = hasCol("ticket_title") ? String(item.ticket_title || "") : "";
+        var descStr = hasCol("ticket_description_excerpt")
+          ? String(item.ticket_description_excerpt || "")
+          : "";
+        if (ticketTitleEl) {
+          ticketTitleEl.textContent = titleStr;
+          ticketTitleEl.classList.toggle("hidden", !titleStr);
+        }
+        if (ticketDescEl) {
+          ticketDescEl.textContent = descStr;
+          ticketDescEl.classList.toggle("hidden", !descStr.trim());
+        }
       } else {
         ticketPin.classList.add("hidden");
       }
+    }
+
+    var bodyPin = document.getElementById("email-body-pin");
+    if (bodyPin) {
+      bodyPin.classList.toggle("hidden", dataset.mode !== "links");
     }
 
     var subjPin = document.getElementById("subject-pin");
@@ -2709,10 +3366,17 @@ UI_JS = r"""
     }
     requestAnimationFrame(updateScrollCues);
 
-    var radios = document.querySelectorAll(".hero-btn");
+    var isLinkUndecided = (
+      dataset.mode === "links" &&
+      hasCol("reason_code") &&
+      st.label === "false" &&
+      st.unsure === "1" &&
+      st.reason_code === "OTHER"
+    );
+    var radios = document.querySelectorAll(".hero-btn[data-value]");
     for (var r = 0; r < radios.length; r += 1) {
       var rb = radios[r];
-      var isChecked = rb.getAttribute("data-value") === st.label;
+      var isChecked = !isLinkUndecided && rb.getAttribute("data-value") === st.label;
       rb.setAttribute("aria-checked", isChecked ? "true" : "false");
       rb.setAttribute("tabindex", isChecked || (!st.label && r === 0) ? "0" : "-1");
     }
@@ -2723,6 +3387,13 @@ UI_JS = r"""
       unsureBtn.setAttribute("aria-pressed", st.unsure === "1" ? "true" : "false");
     }
 
+    var anomalyChecks = document.querySelectorAll(".anomaly-check");
+    var activeAnomalies = st.anomaly_codes || [];
+    for (var a = 0; a < anomalyChecks.length; a += 1) {
+      var codeAttr = anomalyChecks[a].getAttribute("data-anomaly");
+      anomalyChecks[a].checked = activeAnomalies.indexOf(codeAttr) !== -1;
+    }
+
     var noteToggle = document.getElementById("note-toggle-btn");
     var noteDrawer = document.getElementById("note-drawer");
     var noteInput = document.getElementById("note-input");
@@ -2730,9 +3401,9 @@ UI_JS = r"""
     if (noteToggle) noteToggle.classList.toggle("hidden", !hasNoteCol);
     if (noteInput) {
       noteInput.value = st.note || "";
-      updateNoteCounter();
+      updateNoteCounter(st);
     }
-    updateNoteButtonState(st.note);
+    updateNoteButtonState(st);
     if (!hasNoteCol && noteDrawer) {
       noteDrawer.classList.add("hidden");
     }
@@ -2740,8 +3411,9 @@ UI_JS = r"""
     var reasonRow = document.getElementById("reason-tags-row");
     if (reasonRow) {
       var hasReasonCol = dataset.mode === "links" && hasCol("reason_code");
-      var showReasonRow = hasReasonCol || (dataset.mode === "links" && hasNoteCol);
-      reasonRow.classList.toggle("hidden", !showReasonRow);
+      var showCanonicalReasons = hasReasonCol && st.label === "false" && st.unsure !== "1";
+      var showLegacyTags = dataset.mode === "links" && !hasReasonCol && hasNoteCol;
+      reasonRow.classList.toggle("hidden", !(showCanonicalReasons || showLegacyTags));
       var rButtons = reasonRow.querySelectorAll(".pill-reason");
       for (var p = 0; p < rButtons.length; p += 1) {
         if (hasReasonCol) {
@@ -2762,28 +3434,20 @@ UI_JS = r"""
     var sub = document.getElementById("welcome-sub");
     var actions = document.getElementById("welcome-actions");
     var n = dataset.items.length;
-    var lowMin = Math.max(1, Math.round(n * 0.25));
-    var highMin = Math.max(lowMin + 1, Math.round(n * 0.5));
-    var est = document.getElementById("welcome-estimate");
-    if (est) {
-      est.textContent =
-        "Estimated time: about " + lowMin + " to " + highMin +
-        " minutes, in as many sittings as you like.";
-    }
 
     clearChildren(actions);
     if (prog.labeled > 0) {
       heading.textContent = "Welcome back.";
       sub.textContent =
         "You are at item " + String(currentIndex + 1) + " of " + String(n) +
-        " (" + String(prog.labeled) + " labeled so far).";
+        " (" + String(prog.labeled) + " answered so far).";
       var btnCont = el("button", "pill pill-primary", "Continue");
       btnCont.type = "button";
       btnCont.addEventListener("click", function () {
         viewMode = "labeling";
         renderCurrentCard(true);
       });
-      var btnUnlab = el("button", "pill", "Next unlabeled");
+      var btnUnlab = el("button", "pill", "Next unanswered");
       btnUnlab.type = "button";
       btnUnlab.addEventListener("click", function () {
         var nextIdx = findNextUnlabeled(currentIndex - 1);
@@ -2808,16 +3472,22 @@ UI_JS = r"""
       });
       actions.appendChild(btnBegin);
     }
+
+    var btnPractice = el("button", "pill", "Try 4 quick practice examples");
+    btnPractice.type = "button";
+    btnPractice.id = "welcome-practice-btn";
+    btnPractice.addEventListener("click", openPractice);
+    actions.appendChild(btnPractice);
   }
 
   function renderFinish() {
     var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
     var head = document.getElementById("finish-heading");
     var stats = document.getElementById("finish-pills");
-    if (head) head.textContent = "All " + String(prog.total) + " labeled.";
+    if (head) head.textContent = "All " + String(prog.total) + " answered.";
     clearChildren(stats);
-    stats.appendChild(el("span", "pill pill-pos", String(prog.labeled) + " labeled"));
-    stats.appendChild(el("span", "pill pill-warn", String(prog.unsure) + " flagged unsure"));
+    stats.appendChild(el("span", "pill pill-pos", String(prog.labeled) + " answered"));
+    stats.appendChild(el("span", "pill pill-warn", String(prog.unsure) + " marked unsure"));
     var savedLbl = storageBroken ? "In memory only" : "Saved on this device";
     stats.appendChild(el("span", "pill", savedLbl));
   }
@@ -2859,7 +3529,7 @@ UI_JS = r"""
     var pct = Math.floor((nextLabeled / total) * 100);
     if (nextLabeled === total && !lastMilestones[100]) {
       lastMilestones[100] = true;
-      showToast("All " + String(total) + " labeled. Thank you.", "See summary", function () {
+      showToast("All " + String(total) + " answered. Thank you.", "See summary", function () {
         viewMode = "finish";
         renderCurrentCard(false);
       });
@@ -2884,6 +3554,7 @@ UI_JS = r"""
         unsure: snapshot.unsure || "",
         reason_code: snapshot.reason_code || "",
         tags: (snapshot.tags || []).slice(),
+        anomaly_codes: (snapshot.anomaly_codes || []).slice(),
         note: snapshot.note || ""
       }
     });
@@ -2936,8 +3607,10 @@ UI_JS = r"""
         cur.reason_code = "SUBSTANTIVE";
         cur.unsure = "0";
       } else {
-        if (cur.reason_code === "SUBSTANTIVE") cur.reason_code = "";
-        cur.unsure = cur.reason_code === "OTHER" ? "1" : "0";
+        if (cur.reason_code === "SUBSTANTIVE" || cur.reason_code === "OTHER") {
+          cur.reason_code = "";
+        }
+        cur.unsure = "0";
       }
     } else if (hasCol("unsure") && !cur.unsure) {
       cur.unsure = "0";
@@ -2952,9 +3625,10 @@ UI_JS = r"""
     if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     } else {
+      var noun = dataset.mode === "links" ? "Email " : "Message ";
       var msg = (dataset.mode === "links" && hasCol("reason_code") && !completeNow)
-        ? "Item " + String(currentIndex + 1) + " set to No. Pick a reason code."
-        : "Item " + String(currentIndex + 1) + " set to " + labelWordForToast(newValue) + ".";
+        ? noun + String(currentIndex + 1) + ": choose why it is not about this ticket."
+        : noun + String(currentIndex + 1) + " set to " + labelWordForToast(newValue) + ".";
       showToast(msg, "Undo", runUndo);
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     }
@@ -3030,7 +3704,8 @@ UI_JS = r"""
     if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     } else {
-      showToast("Item " + String(currentIndex + 1) + ": " + code + ".", "Undo", runUndo);
+      var friendly = PLAIN_REASON_NAMES[code] || code;
+      showToast("Email " + String(currentIndex + 1) + ": " + friendly + ".", "Undo", runUndo);
       checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     }
   }
@@ -3049,18 +3724,30 @@ UI_JS = r"""
     renderCurrentCard(false, true);
   }
 
-  function updateNoteButtonState(noteText) {
+  function updateNoteButtonState(stateObj) {
     var btn = document.getElementById("note-toggle-btn");
     var lbl = document.getElementById("note-toggle-label");
-    var hasText = Boolean(String(noteText || "").trim());
-    if (btn) btn.classList.toggle("pill-accent", hasText);
-    if (lbl) lbl.textContent = hasText ? "Note (saved)" : "+ Note";
+    var s = stateObj || {};
+    var hasText = Boolean(String(s.note || "").trim());
+    var hasFlags = Boolean(s.anomaly_codes && s.anomaly_codes.length > 0);
+    var active = hasText || hasFlags;
+    if (btn) btn.classList.toggle("pill-accent", active);
+    if (lbl) lbl.textContent = active ? "Note saved" : "Something looks unusual?";
   }
 
-  function updateNoteCounter() {
+  function updateNoteCounter(stateObj) {
     var noteInput = document.getElementById("note-input");
     var counter = document.getElementById("note-count");
-    if (noteInput && counter) {
+    if (!noteInput || !counter) return;
+    if (dataset.mode === "sentiment") {
+      var s = stateObj || itemStates[rowKeyForItem(dataset.items[currentIndex])] || {};
+      var composed = Core.composeSentimentNoteCodes(s.anomaly_codes || [], noteInput.value);
+      var prefixOnly = Core.composeSentimentNoteCodes(s.anomaly_codes || [], "");
+      var reserve = prefixOnly ? prefixOnly.length + 1 : 0;
+      noteInput.maxLength = Math.max(20, 140 - reserve);
+      counter.textContent = String(composed.length) + " / 140";
+    } else {
+      noteInput.maxLength = 140;
       counter.textContent = String(noteInput.value.length) + " / 140";
     }
   }
@@ -3094,7 +3781,7 @@ UI_JS = r"""
         viewMode = "finish";
         renderCurrentCard(false);
       } else {
-        showToast("No unlabeled items remaining in this view");
+        showToast("No unanswered items remaining in this view");
       }
       return;
     }
@@ -3200,10 +3887,10 @@ UI_JS = r"""
   }
 
   function setupDisplayBindings() {
-    var sheet = document.getElementById("sheet-display");
-    if (!sheet) return;
+    var displaySheet = document.getElementById("sheet-display");
+    var helpSheet = document.getElementById("sheet-help");
     function syncButtons() {
-      var opts = sheet.querySelectorAll("[data-pref]");
+      var opts = document.querySelectorAll("[data-pref]");
       for (var i = 0; i < opts.length; i += 1) {
         var b = opts[i];
         var k = b.getAttribute("data-pref");
@@ -3227,7 +3914,7 @@ UI_JS = r"""
         rr.textContent = rrOn ? "On" : "Off";
       }
     }
-    sheet.addEventListener("click", function (ev) {
+    function handlePrefClick(ev) {
       var btn = ev.target.closest("[data-pref]");
       if (btn) {
         prefs[btn.getAttribute("data-pref")] = btn.getAttribute("data-opt");
@@ -3235,17 +3922,26 @@ UI_JS = r"""
         persistPrefs();
         syncButtons();
       }
-    });
-    document.getElementById("pref-auto-advance").addEventListener("click", function () {
-      prefs.auto_advance = !prefs.auto_advance;
-      persistPrefs();
-      syncButtons();
-    });
-    document.getElementById("pref-rest-reminders").addEventListener("click", function () {
-      prefs.rest_reminders = !prefs.rest_reminders;
-      persistPrefs();
-      syncButtons();
-    });
+    }
+    if (displaySheet) displaySheet.addEventListener("click", handlePrefClick);
+    if (helpSheet) helpSheet.addEventListener("click", handlePrefClick);
+
+    var aaBtn = document.getElementById("pref-auto-advance");
+    if (aaBtn) {
+      aaBtn.addEventListener("click", function () {
+        prefs.auto_advance = !prefs.auto_advance;
+        persistPrefs();
+        syncButtons();
+      });
+    }
+    var rrBtn = document.getElementById("pref-rest-reminders");
+    if (rrBtn) {
+      rrBtn.addEventListener("click", function () {
+        prefs.rest_reminders = !prefs.rest_reminders;
+        persistPrefs();
+        syncButtons();
+      });
+    }
     syncButtons();
   }
 
@@ -3353,7 +4049,7 @@ UI_JS = r"""
       }
     });
 
-    var heroRadios = document.querySelectorAll(".hero-btn");
+    var heroRadios = document.querySelectorAll("#view-labeling .hero-btn[data-value]");
     for (var i = 0; i < heroRadios.length; i += 1) {
       heroRadios[i].addEventListener("click", function () {
         setLabel(this.getAttribute("data-value"));
@@ -3363,7 +4059,7 @@ UI_JS = r"""
     var unsureBtn = document.getElementById("unsure-btn");
     if (unsureBtn) unsureBtn.addEventListener("click", toggleUnsure);
 
-    var rButtons = document.querySelectorAll(".pill-reason");
+    var rButtons = document.querySelectorAll("#view-labeling .pill-reason");
     for (var j = 0; j < rButtons.length; j += 1) {
       rButtons[j].addEventListener("click", function () {
         if (hasCol("reason_code")) {
@@ -3371,6 +4067,38 @@ UI_JS = r"""
         } else {
           toggleReasonTag(this.getAttribute("data-tag"));
         }
+      });
+    }
+
+    var anomalyChecks = document.querySelectorAll(".anomaly-check");
+    for (var ac = 0; ac < anomalyChecks.length; ac += 1) {
+      anomalyChecks[ac].addEventListener("change", function () {
+        cancelAutoAdvance();
+        var item = dataset.items[currentIndex];
+        var rk = rowKeyForItem(item);
+        var cur = itemStates[rk];
+        var code = this.getAttribute("data-anomaly");
+        var list = (cur.anomaly_codes || []).slice();
+        var idx = list.indexOf(code);
+        if (this.checked && idx === -1) {
+          list.push(code);
+        } else if (!this.checked && idx !== -1) {
+          list.splice(idx, 1);
+        }
+        cur.anomaly_codes = list;
+        var ni = document.getElementById("note-input");
+        if (ni) {
+          var prefixOnly = Core.composeSentimentNoteCodes(cur.anomaly_codes, "");
+          var reserve = prefixOnly ? prefixOnly.length + 1 : 0;
+          var allowed = Math.max(0, 140 - reserve);
+          if (ni.value.length > allowed) {
+            ni.value = ni.value.slice(0, allowed);
+          }
+          cur.note = ni.value;
+          updateNoteCounter(cur);
+        }
+        updateNoteButtonState(cur);
+        persistState();
       });
     }
 
@@ -3391,9 +4119,10 @@ UI_JS = r"""
       noteInput.addEventListener("focus", cancelAutoAdvance);
       noteInput.addEventListener("input", function () {
         var item = dataset.items[currentIndex];
-        itemStates[rowKeyForItem(item)].note = noteInput.value;
-        updateNoteCounter();
-        updateNoteButtonState(noteInput.value);
+        var cur = itemStates[rowKeyForItem(item)];
+        cur.note = noteInput.value;
+        updateNoteCounter(cur);
+        updateNoteButtonState(cur);
         persistState();
       });
       noteInput.addEventListener("keydown", function (ev) {
@@ -3415,39 +4144,37 @@ UI_JS = r"""
       renderCurrentCard(false);
     });
 
+    var practiceSkipBtn = document.getElementById("practice-skip-btn");
+    if (practiceSkipBtn) {
+      practiceSkipBtn.addEventListener("click", finishPracticeToReal);
+    }
+    var practiceNextBtn = document.getElementById("practice-next-btn");
+    if (practiceNextBtn) {
+      practiceNextBtn.addEventListener("click", function () {
+        var items = PRACTICE_DATA[dataset.mode] || [];
+        if (practiceIndex + 1 >= items.length) {
+          finishPracticeToReal();
+        } else {
+          practiceIndex += 1;
+          practiceAnswered = false;
+          practicePendingNo = false;
+          renderPractice();
+        }
+      });
+    }
+
     var cardBody = document.getElementById("card-body");
     cardBody.addEventListener("scroll", updateScrollCues);
-
-    var jumpBtn = document.getElementById("item-jump-btn");
-    var jumpInput = document.getElementById("item-jump-input");
-    jumpBtn.addEventListener("click", function () {
-      jumpBtn.classList.add("hidden");
-      jumpInput.classList.remove("hidden");
-      jumpInput.value = String(currentIndex + 1);
-      jumpInput.focus();
-      jumpInput.select();
-    });
-    function closeJump(commit) {
-      if (commit) {
-        var parsed = parseInt(jumpInput.value, 10);
-        if (!isNaN(parsed) && parsed >= 1 && parsed <= dataset.items.length) {
-          currentIndex = parsed - 1;
-          persistState();
-        }
-      }
-      jumpInput.classList.add("hidden");
-      jumpBtn.classList.remove("hidden");
-      renderCurrentCard(false);
-    }
-    jumpInput.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") { ev.preventDefault(); closeJump(true); }
-      if (ev.key === "Escape") { ev.preventDefault(); closeJump(false); }
-    });
-    jumpInput.addEventListener("blur", function () { closeJump(false); });
 
     document.getElementById("display-btn").addEventListener("click", function () {
       openSheet("sheet-display");
     });
+    var moreSettingsBtn = document.getElementById("more-settings-btn");
+    if (moreSettingsBtn) {
+      moreSettingsBtn.addEventListener("click", function () {
+        openSheet("sheet-help");
+      });
+    }
     document.getElementById("guide-btn").addEventListener("click", function () {
       if (window.innerWidth >= 1180) {
         prefs.guide_pinned = !prefs.guide_pinned;
@@ -3462,9 +4189,19 @@ UI_JS = r"""
       applyPrefs();
       persistPrefs();
     });
-    document.getElementById("constellation-btn").addEventListener("click", function () {
-      openSheet("sheet-constellation");
-    });
+    var helpOverviewBtn = document.getElementById("help-overview-btn");
+    if (helpOverviewBtn) {
+      helpOverviewBtn.addEventListener("click", function () {
+        openSheet("sheet-constellation");
+      });
+    }
+    var helpPracticeBtn = document.getElementById("help-practice-btn");
+    if (helpPracticeBtn) {
+      helpPracticeBtn.addEventListener("click", function () {
+        closeAllSheets();
+        openPractice();
+      });
+    }
     document.getElementById("help-btn").addEventListener("click", function () {
       openSheet("sheet-help");
     });
@@ -3593,7 +4330,9 @@ UI_JS = r"""
       if (target && target.classList && target.classList.contains("hero-btn")) {
         if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
           ev.preventDefault();
-          var radios = Array.prototype.slice.call(document.querySelectorAll(".hero-btn"));
+          var radios = Array.prototype.slice.call(
+            document.querySelectorAll("#view-labeling .hero-btn")
+          );
           var curIdx = radios.indexOf(target);
           if (curIdx !== -1 && radios.length > 0) {
             var step = ev.key === "ArrowDown" ? 1 : -1;
@@ -3737,109 +4476,135 @@ def build_guide_html(mode: str) -> str:
     if mode == "sentiment":
         return """
 <div class="guide-card">
-  <h4>Neutral</h4>
-  <p>Matter-of-fact bug reports, status updates, questions, logs, and technical description.</p>
-  <span class="guide-example">
-    Yetus reports -1 unit: BlockManager timed out after 600s; re-running build.
-  </span>
-  <span class="guide-example">
-    -1 on holding the namespace lock across RPC; please move it outside.
-  </span>
-  <span class="guide-example">Thanks for the patch, LGTM.</span>
+  <h4>Side-by-side contrasts</h4>
+  <div class="contrast-list">
+    <div class="contrast-row">
+      <span class="contrast-quote">"The application crashes during startup."</span>
+      <span class="contrast-label">
+        <strong>Neutral</strong>: a technical problem is not automatically negative.
+      </span>
+    </div>
+    <div class="contrast-row">
+      <span class="contrast-quote">"Thanks for the update. LGTM."</span>
+      <span class="contrast-label">
+        <strong>Neutral</strong>: ordinary politeness is not automatically positive.
+      </span>
+    </div>
+    <div class="contrast-row">
+      <span class="contrast-quote">
+        "I disagree with this change because it breaks older versions."
+      </span>
+      <span class="contrast-label">
+        <strong>Neutral</strong>: polite disagreement is not automatically negative.
+      </span>
+    </div>
+    <div class="contrast-row">
+      <span class="contrast-quote">"I am exhausted by having to fix this again."</span>
+      <span class="contrast-label">
+        <strong>Negative</strong>: explicit frustration or exhaustion.
+      </span>
+    </div>
+    <div class="contrast-row">
+      <span class="contrast-quote">"Excellent work! This is a huge improvement."</span>
+      <span class="contrast-label">
+        <strong>Positive</strong>: genuine warmth or strong praise.
+      </span>
+    </div>
+  </div>
 </div>
 <div class="guide-card">
-  <h4>Negative</h4>
-  <p>
-    Genuine developer frustration, impatience, blunt criticism, sarcasm, or regret.
-    No profanity needed.
-  </p>
-  <span class="guide-example">
-    NodeManager crashes again on startup. Very frustrating to debug; logs show nothing.
-  </span>
-  <span class="guide-example">
-    The same style errors are back a third time. Please stop wasting reviewers time.
-  </span>
-  <span class="guide-example">Great, another flaky check failure on a docs change. Love that.</span>
-</div>
-<div class="guide-card">
-  <h4>Positive</h4>
-  <p>Genuine warmth, appreciation for exceptional effort, celebration, or strong praise.</p>
-  <span class="guide-example">
-    Excellent work on this release candidate; the docs are in much better shape.
-  </span>
-  <span class="guide-example">
-    Great catch! Huge relief to finally isolate this race over the weekend.
-  </span>
+  <h4>Helpful reminders</h4>
+  <ul>
+    <li>Bug reports, stack traces, and system failure terms describe behavior and stay Neutral.</li>
+    <li>Polite hedged regret ("unfortunately", "I'm afraid") attached to facts stays Neutral.</li>
+    <li>Sarcasm or irony is labeled by its intended polarity when a contradiction cue exists;
+      otherwise read literally, or give a best guess plus Unsure.</li>
+  </ul>
 </div>
 <details class="guide-acc">
-  <summary>Edge cases (R1 to R12)</summary>
+  <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">
     <li><span class="rule-pill">R1</span> Clean first: ignore residual quoted lines,
-      signatures, footers, diffs, and bot blocks.</li>
+      signatures, footers, diffs, logs, and bot blocks.</li>
     <li><span class="rule-pill">R2</span> No prose left (only code, stack trace,
       diff, URL list, or "done"): neutral.</li>
-    <li><span class="rule-pill">R3</span> Technical vocabulary (fail, crash, hang,
-      corrupt, regression, Yetus -1): neutral.</li>
-    <li><span class="rule-pill">R4</span> Formulae (thanks, LGTM, +1,
-      "sorry for the delay", sign-offs): neutral.</li>
-    <li><span class="rule-pill">R5</span> Constructive critique and hedged regret
-      ("unfortunately") stay neutral.</li>
-    <li><span class="rule-pill">R6</span> Negative threshold: explicit frustration,
-      rebuke, repeated-neglect grievance, or accusatory question.</li>
-    <li><span class="rule-pill">R7</span> Positive threshold: strong praise,
-      exceptional-effort thanks, relief/congrats, or 2+ intensity cues.</li>
-    <li><span class="rule-pill">R8</span> Sarcasm and irony: label intended polarity
-      when a contradiction cue exists; else unsure=1.</li>
-    <li><span class="rule-pill">R9</span> Mixed polarity: stronger explicit emotion
-      wins; if tied, neutral plus unsure=1.</li>
-    <li><span class="rule-pill">R10</span> Emoticons/emoji break ties only;
+    <li><span class="rule-pill">R3</span> Technical vocabulary (fail, crash, kill, abort,
+      exception, broken, hang, corrupt, regression, timeout, Yetus -1, check failures):
+      neutral.</li>
+    <li><span class="rule-pill">R4</span> Formulae (thanks, thank you, LGTM, +1,
+      greetings, sign-offs, "sorry for the delay", procedural vote tokens): neutral.</li>
+    <li><span class="rule-pill">R5</span> Constructive critique: civil, reasoned objection
+      stays neutral; hedged regret ("unfortunately", "I'm afraid") attached to a factual
+      statement stays neutral.</li>
+    <li><span class="rule-pill">R6</span> Negative threshold: explicit frustration or
+      attitude about people or process, person-directed rebuke, repeated-neglect grievance,
+      or accusatory rhetorical question.</li>
+    <li><span class="rule-pill">R7</span> Positive threshold: strong praise for work or
+      outcome, appreciation for exceptional effort, celebration/relief, or 2+ intensity cues.</li>
+    <li><span class="rule-pill">R8</span> Sarcasm and irony: label the intended polarity
+      when a contextual contradiction cue exists; if uncertain, give best guess plus unsure=1;
+      with no cue, read literally.</li>
+    <li><span class="rule-pill">R9</span> Mixed polarity: after R4 and R5, keep the stronger
+      explicit emotion; if evenly balanced, label neutral and flag unsure.</li>
+    <li><span class="rule-pill">R10</span> Emoticons/emoji break ties or confirm cues only;
       never create polarity alone.</li>
-    <li><span class="rule-pill">R11</span> Residual noise note codes: PREPROC
-      (quotes left), BOT (bot slipped through, neutral), LANG (non-English, unsure=1).</li>
+    <li><span class="rule-pill">R11</span> Residual noise note codes: PREPROC (quotes left),
+      BOT (bot slipped through, neutral), LANG (non-English, unsure), truncation hiding
+      meaning (best guess plus unsure).</li>
     <li><span class="rule-pill">R12</span> Always give a best-guess sentiment label;
-      unsure is a flag, never a fourth class.</li>
+      the unsure flag marks uncertainty, never a fourth label.</li>
   </ul>
 </details>
 """
     return """
 <div class="guide-card">
-  <h4>True link when</h4>
-  <p><span class="rule-pill">L3</span> The email has its own prose that reports, asks,
-    proposes, or evaluates something about this ticket's content or status
-    (patch, design, bug, backport, revert, assignment, release inclusion).</p>
+  <h4>Yes, it discusses this ticket</h4>
+  <p>The email's own words report, ask, propose, or evaluate something about this
+    ticket's content or status (such as its design, bug behavior, patch, backport,
+    revert, duplicate check, assignment, or release inclusion).</p>
 </div>
 <div class="guide-card">
-  <h4>False positive when</h4>
+  <h4>No, not about this ticket</h4>
   <ul>
-    <li><span class="rule-pill">L1</span> Automated sender (JIRA notice, QA bot,
-      GitHub bot, Jenkins, dependabot).</li>
-    <li><span class="rule-pill">L2</span> The key does not exactly match the candidate
-      ticket (extra digits or different project).</li>
-    <li><span class="rule-pill">L6</span> Key appears only in quoted reply text,
-      signature/footer, or bare URL line.</li>
-    <li><span class="rule-pill">L7</span> Subject mentions the key but body discusses
-      another topic (thread reuse).</li>
-    <li><span class="rule-pill">L4</span> Key sits in a list of 3+ keys with no
-      per-key prose (changelog, release vote).</li>
-    <li><span class="rule-pill">L5</span> Cited only as precedent or "see also" with
-      nothing said about this ticket itself.</li>
-    <li><span class="rule-pill">L8</span> Still undecided after reading available
-      context: No, plus unsure=1.</li>
+    <li><strong>Automated notification:</strong> sent by a bot, build system, or JIRA notice.</li>
+    <li><strong>Wrong ticket number:</strong> extra digits or a different project prefix.</li>
+    <li><strong>Quoted, footer, or bare link only:</strong> key appears only inside quoted
+      replies, signatures, footers, or a bare URL line.</li>
+    <li><strong>Subject only, different topic:</strong> subject line names the ticket,
+      but the message discusses an unrelated subject.</li>
+    <li><strong>Bulk list of tickets:</strong> sits inside a list of 3+ tickets with no
+      individual discussion.</li>
+    <li><strong>Brief passing mention:</strong> cited only as an example, precedent,
+      or "see also".</li>
   </ul>
 </div>
-<details class="guide-acc" open>
-  <summary>Reason codes (reason_code column)</summary>
+<div class="guide-card">
+  <h4>Cannot tell</h4>
+  <p>If available context is genuinely not enough to decide, click
+    <strong>I cannot tell from the information provided</strong>.</p>
+</div>
+<details class="guide-acc">
+  <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">
-    <li><span class="rule-pill">SUBSTANTIVE</span> Yes, own prose discusses this ticket (L3).</li>
-    <li><span class="rule-pill">BOT</span> No, automated bot sender (L1).</li>
-    <li><span class="rule-pill">KEY</span> No, key digits or project mismatch (L2).</li>
-    <li><span class="rule-pill">QUOTED</span> No, only in quote, signature, or bare URL (L6).</li>
-    <li><span class="rule-pill">HIJACK</span> No, subject mentions key, body is off-topic (L7).</li>
-    <li><span class="rule-pill">BULK</span> No, multi-key list, changelog,
-      or release vote (L4).</li>
-    <li><span class="rule-pill">PASSING</span> No, brief precedent or
-      "see also" mention only (L5).</li>
-    <li><span class="rule-pill">OTHER</span> No + unsure=1, undecided after context check (L8).</li>
+    <li><span class="rule-pill">L1</span> (<span class="rule-pill">BOT</span>) Automated sender
+      such as JIRA notice, Hadoop QA, Jenkins, Yetus, GitHub bot, or dependabot -> No.</li>
+    <li><span class="rule-pill">L2</span> (<span class="rule-pill">KEY</span>) Ticket key in text
+      does not exactly match the candidate ticket (extra digits or project mismatch) -> No.</li>
+    <li><span class="rule-pill">L6</span> (<span class="rule-pill">QUOTED</span>) Key appears
+      only in quoted reply lines, signature, footer, or URL-only line -> No.</li>
+    <li><span class="rule-pill">L7</span> (<span class="rule-pill">HIJACK</span>) Subject names
+      the key, but the body discusses another topic (thread reuse) -> No.</li>
+    <li><span class="rule-pill">L4</span> (<span class="rule-pill">BULK</span>) Key sits in a
+      list of 3 or more keys with no per-key prose (release notes, changelog, vote summary)
+      -> No.</li>
+    <li><span class="rule-pill">L5</span> (<span class="rule-pill">PASSING</span>) Key is cited
+      only as precedent, analogy, or "see also" with nothing said about its own content or
+      status -> No.</li>
+    <li><span class="rule-pill">L3</span> (<span class="rule-pill">SUBSTANTIVE</span>) Author's
+      own prose reports, asks, proposes, or evaluates something about this ticket's work or
+      status -> Yes.</li>
+    <li><span class="rule-pill">L8</span> (<span class="rule-pill">OTHER</span>) Still undecided
+      after reading available context -> No + unsure=1.</li>
   </ul>
 </details>
 """

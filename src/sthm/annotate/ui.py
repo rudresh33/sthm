@@ -43,6 +43,41 @@ _REASON_SHORTCUTS: dict[str, str] = {
     "OTHER": "O",
 }
 
+LINK_NO_REASON_DETAILS: tuple[tuple[str, str, str, str], ...] = (
+    ("BOT", "A", "Automated notification", "Sent by a bot, build system, or JIRA notice."),
+    ("KEY", "K", "Wrong ticket number", "The number does not exactly match this ticket."),
+    (
+        "QUOTED",
+        "Q",
+        "Quoted, footer, or bare link only",
+        "Appears only in quoted replies, signatures, footers, or a URL line.",
+    ),
+    (
+        "HIJACK",
+        "H",
+        "Subject only, different topic",
+        "Subject mentions the ticket, but the message discusses something else.",
+    ),
+    (
+        "BULK",
+        "B",
+        "Bulk list of tickets",
+        "Appears in a list of 3 or more tickets with no individual discussion.",
+    ),
+    (
+        "PASSING",
+        "P",
+        "Brief passing mention",
+        'Cited only as an example, precedent, or "see also".',
+    ),
+)
+
+SENTIMENT_ANOMALY_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("PREPROC", "Quoted text or signature left in message"),
+    ("LANG", "Non-English text"),
+    ("BOT", "Automated or bot message"),
+)
+
 DATA_PAYLOAD_KEYS: frozenset[str] = frozenset(
     {
         "schema_version",
@@ -314,18 +349,25 @@ def _render_label_buttons_html(label_options: Sequence[Mapping[str, str]]) -> st
         tabindex = "0" if idx == 0 else "-1"
         val_attr = html.escape(opt["value"], quote=True)
         lbl_txt = html.escape(opt["label"], quote=False)
+        sub_txt = html.escape(opt.get("subtitle", ""), quote=False)
         key_txt = html.escape(opt["keycap"], quote=False)
         tone = html.escape(opt["tone"], quote=True)
         icon_id = html.escape(opt["icon"], quote=True)
+        reason_map = opt.get("reason_map", "")
+        reason_attr = (
+            f' data-reason-map="{html.escape(reason_map, quote=True)}"' if reason_map else ""
+        )
+        sub_html = f'<span class="hero-sub">{sub_txt}</span>' if sub_txt else ""
         parts.append(
             f'<button type="button" class="hero-btn" role="radio" aria-checked="false" '
-            f'tabindex="{tabindex}" data-value="{val_attr}" data-tone="{tone}">'
+            f'tabindex="{tabindex}" data-value="{val_attr}" data-tone="{tone}"{reason_attr}>'
             f'<span class="hero-left">'
             f'<span class="hero-icon"><svg class="icon" aria-hidden="true">'
             f'<use href="#{icon_id}"/></svg></span>'
-            f"<span>{lbl_txt}</span>"
+            f'<span class="hero-text"><span class="hero-label">{lbl_txt}</span>'
+            f"{sub_html}</span>"
             f"</span>"
-            f'<span class="hero-right" style="display:inline-flex;align-items:center;gap:8px;">'
+            f'<span class="hero-right">'
             f'<span class="hero-check"><svg class="icon" aria-hidden="true">'
             f'<use href="#icon-check"/></svg></span>'
             f'<span class="keycap">{key_txt}</span>'
@@ -345,19 +387,30 @@ def _render_reason_pills_html(
     if mode != "links":
         return '<div id="reason-tags-row" class="hidden"></div>'
     if has_reason_code:
-        pills = [
-            '<div id="reason-tags-row" class="secondary-left" '
-            'role="group" aria-label="Link reason codes">'
+        cards = [
+            '<div id="reason-tags-row" class="reason-panel hidden" '
+            'role="group" aria-label="Reason this email is not about this ticket">',
+            '<div class="reason-panel-title">'
+            "Why is this email not about this ticket? Choose one:</div>",
+            '<div class="reason-grid">',
         ]
-        for code in LINK_REASON_CODES:
-            kcap = _REASON_SHORTCUTS[code]
-            pills.append(
-                f'<button type="button" class="pill pill-reason" aria-pressed="false" '
-                f'data-reason="{code}">'
-                f'<span>{code}</span><span class="keycap">{kcap}</span></button>'
+        for code, kcap, label, desc in LINK_NO_REASON_DETAILS:
+            esc_lbl = html.escape(label, quote=False)
+            esc_desc = html.escape(desc, quote=False)
+            esc_title = html.escape(desc, quote=True)
+            cards.append(
+                f'<button type="button" class="reason-card pill-reason" aria-pressed="false" '
+                f'data-reason="{code}" title="{esc_title}">'
+                f'<span class="reason-card-head">'
+                f'<span class="reason-card-title">{esc_lbl}</span>'
+                f'<span class="keycap">{kcap}</span>'
+                f"</span>"
+                f'<span class="reason-card-desc">{esc_desc}</span>'
+                f"</button>"
             )
-        pills.append("</div>")
-        return "\n".join(pills)
+        cards.append("</div>")
+        cards.append("</div>")
+        return "\n".join(cards)
     if has_note:
         pills = [
             '<div id="reason-tags-row" class="secondary-left" '
@@ -375,43 +428,62 @@ def _render_reason_pills_html(
     return '<div id="reason-tags-row" class="hidden"></div>'
 
 
+def _render_sentiment_anomalies_html(mode: str, *, has_note: bool) -> str:
+    if mode != "sentiment" or not has_note:
+        return ""
+    items = [
+        '<div id="sentiment-anomaly-group" class="anomaly-group" '
+        'role="group" aria-label="Unusual message flags">'
+    ]
+    for code, label in SENTIMENT_ANOMALY_OPTIONS:
+        esc_label = html.escape(label, quote=False)
+        items.append(
+            f'<label class="anomaly-option">'
+            f'<input type="checkbox" class="anomaly-check" data-anomaly="{code}">'
+            f"<span>{esc_label}</span>"
+            f"</label>"
+        )
+    items.append("</div>")
+    return "\n".join(items)
+
+
 def _render_shortcuts_rows(mode: str, *, has_reason_code: bool = True) -> str:
     if mode == "sentiment":
         rows = [
             ("Negative", "1"),
             ("Neutral", "2"),
             ("Positive", "3"),
-            ("Toggle Unsure", "U"),
-            ("Focus Note", "/"),
+            ("I am not sure about this one", "U"),
+            ("Open note / unusual options", "/"),
             ("Previous / Next item", "ArrowLeft / ArrowRight"),
-            ("Next unlabeled", "Shift+ArrowRight"),
+            ("Next unanswered", "Shift+ArrowRight"),
             ("Undo last action", "Z or Ctrl+Z"),
             ("Toggle Guide", "G"),
-            ("Overview dots", "C"),
+            ("Worksheet overview", "C"),
             ("Focus mode", "F"),
             ("Cycle theme", "T"),
-            ("Shortcuts & Resume", "?"),
+            ("Open Help", "?"),
         ]
     else:
         reason_rows = (
-            [(f"{code} reason", _REASON_SHORTCUTS[code]) for code in LINK_REASON_CODES]
+            [(label, kcap) for _code, kcap, label, _desc in LINK_NO_REASON_DETAILS]
             if has_reason_code
             else [(f"{tag} reason pill", _REASON_SHORTCUTS[tag]) for tag in LEGACY_REASON_TAGS]
         )
         rows = [
-            ("Yes, true link", "Y"),
-            ("No, false positive", "N"),
-            ("Toggle Unsure", "U"),
+            ("Yes, it discusses this ticket", "Y"),
+            ("No, not about this ticket", "N"),
+            ("I cannot tell from the information provided", "U"),
             *reason_rows,
-            ("Focus Note", "/"),
+            ("Open note", "/"),
             ("Previous / Next item", "ArrowLeft / ArrowRight"),
-            ("Next unlabeled", "Shift+ArrowRight"),
+            ("Next unanswered", "Shift+ArrowRight"),
             ("Undo last action", "Z or Ctrl+Z"),
             ("Toggle Guide", "G"),
-            ("Overview dots", "C"),
+            ("Worksheet overview", "C"),
             ("Focus mode", "F"),
             ("Cycle theme", "T"),
-            ("Shortcuts & Resume", "?"),
+            ("Open Help", "?"),
         ]
     return "\n".join(
         f"<tr><td>{html.escape(label)}</td>"
@@ -437,19 +509,41 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         has_reason_code=has_reason_code,
         has_note=has_note,
     )
+    sentiment_anomalies_html = _render_sentiment_anomalies_html(mode, has_note=has_note)
     shortcut_rows_html = _render_shortcuts_rows(mode, has_reason_code=has_reason_code)
     unsure_cls = "pill pill-toggle" if has_unsure else "pill pill-toggle hidden"
+    unsure_label = (
+        "I cannot tell from the information provided"
+        if mode == "links"
+        else "I am not sure about this one"
+    )
+    unsure_reason_attr = ' data-reason-map="OTHER"' if mode == "links" and has_reason_code else ""
     note_btn_cls = "pill" if has_note else "pill hidden"
+    canonical_link_reason_block = reason_pills_html if (mode == "links" and has_reason_code) else ""
+    legacy_link_reason_block = (
+        reason_pills_html if (mode == "links" and not has_reason_code) else ""
+    )
     if mode == "sentiment":
-        note_hint = "Reserved codes: PREPROC, LANG, BOT, or rule ID (such as R5)."
-    elif has_reason_code:
-        note_hint = (
-            "Optional note for edge cases or context (reason code is saved in reason_code column)."
+        decision_prompt_html = (
+            '<p id="decision-prompt" class="decision-prompt">'
+            "How would you describe the author's tone?</p>"
         )
     else:
-        note_hint = (
-            "Reason pills save automatically as tags; add any extra context or L1-L8 rule ID."
+        decision_prompt_html = (
+            '<p id="decision-prompt" class="decision-prompt">'
+            "Does this email discuss the ticket shown above?</p>"
+            '<p class="decision-helper">You are not judging whether the fix is right, '
+            "only whether this email actually discusses the ticket.</p>"
         )
+    if mode == "sentiment":
+        note_hint = (
+            "Optional extra detail (max 140 characters). "
+            "Checked boxes above are saved automatically."
+        )
+    elif has_reason_code:
+        note_hint = "Optional note for unusual formatting or edge cases (max 140 characters)."
+    else:
+        note_hint = "Reason pills save automatically; add any extra context if helpful."
     data_json = _json_for_html_script(payload)
 
     ribbon_segments = "\n".join(
@@ -488,7 +582,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
           </button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false"
             data-filter="unlabeled">
-            <span>Unlabeled</span><span id="count-unlabeled" class="seg-count">0</span>
+            <span>To do</span><span id="count-unlabeled" class="seg-count">0</span>
           </button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false"
             data-filter="unsure">
@@ -497,22 +591,21 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         </div>
 
         <div class="top-actions">
-          <span id="saved-pill" class="pill hidden" aria-live="polite"></span>
-          <button type="button" id="constellation-btn" class="pill" title="Overview (C)">
-            <svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>
-            <span>Map</span>
+          <span id="saved-pill" class="pill" aria-live="polite">Saved on this device</span>
+          <button type="button" id="display-btn" class="pill" title="Text size and theme">
+            <span>Text size</span>
           </button>
-          <button type="button" id="display-btn" class="pill" title="Display settings">Aa</button>
-          <button type="button" id="guide-btn" class="pill" title="Codebook guide (G)">
+          <button type="button" id="guide-btn" class="pill" title="Quick guide (G)">
             <svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>
             <span>Guide</span>
           </button>
-          <button type="button" id="help-btn" class="pill" title="Shortcuts and CSV resume (?)">
+          <button type="button" id="help-btn" class="pill" title="Help and settings (?)">
             <svg class="icon" aria-hidden="true"><use href="#icon-help"/></svg>
+            <span>Help</span>
           </button>
           <button type="button" id="export-btn" class="pill pill-primary">
             <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
-            <span>Export</span>
+            <span>Download my answers</span>
           </button>
         </div>
       </div>
@@ -523,7 +616,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         aria-label="Labeling progress" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0">
         {ribbon_segments}
       </div>
-      <span id="ribbon-text" class="ribbon-text" aria-live="polite">0 / 0 labeled</span>
+      <span id="ribbon-text" class="ribbon-text" aria-live="polite">0 / 0 answered</span>
     </div>
 
     <div class="banner-stack">
@@ -543,11 +636,11 @@ def _assemble_html(payload: dict[str, Any]) -> str:
       </div>
 
       <div id="export-warn-banner" class="banner hidden" role="status">
-        <span id="export-warn-msg">Some items still need a label.</span>
+        <span id="export-warn-msg">Some items still need an answer.</span>
         <div class="banner-actions">
-          <button type="button" id="export-jump-btn" class="pill">Jump to first unlabeled</button>
+          <button type="button" id="export-jump-btn" class="pill">Jump to first unanswered</button>
           <button type="button" id="export-partial-btn" class="pill pill-warn">
-            Download partial anyway
+            Download partial answers
           </button>
           <button type="button" id="export-warn-dismiss" class="pill pill-ghost">Cancel</button>
         </div>
@@ -570,14 +663,75 @@ def _assemble_html(payload: dict[str, Any]) -> str:
           <div class="step-row">
             <span class="pill">1. Read</span>
             <span class="pill">2. Choose</span>
-            <span class="pill">3. It saves itself</span>
+            <span class="pill">3. Saves on this device</span>
           </div>
-          <p id="welcome-estimate" class="lead-copy"></p>
+          <p id="welcome-estimate" class="lead-copy">
+            Work at your own pace, for example 20 to 30 items at a time.
+            Your progress saves automatically on this device so you can close this tab
+            and continue anytime.
+          </p>
+          <div class="protocol-box">
+            <strong>Before you begin:</strong>
+            <ul>
+              <li>Use your own human judgment (no AI tools).</li>
+              <li>Work independently without discussing items with others.</li>
+              <li>Do not search online for the original message or ticket.</li>
+            </ul>
+          </div>
           <p class="lead-copy" style="font-size:13px;">
-            Keep using the same browser and open one tab at a time.
-            When finished, click Export to download your completed CSV.
+            Keep using this same browser in one tab.
+            When finished, click Download my answers to save your CSV.
           </p>
           <div id="welcome-actions" class="step-row"></div>
+        </div>
+
+        <div id="view-practice" class="hidden">
+          <div class="practice-head">
+            <div class="card-meta-pills">
+              <span class="pill pill-accent">Practice (not saved)</span>
+              <span id="practice-counter" class="item-counter">Example 1 of 4</span>
+            </div>
+            <button type="button" id="practice-skip-btn" class="pill">
+              Skip to real items
+            </button>
+          </div>
+
+          <article id="practice-card" class="card practice-card" tabindex="-1">
+            <div id="practice-ticket-pin" class="ticket-pin hidden">
+              <div class="ticket-pin-head">
+                <span class="eyebrow">Ticket being checked</span>
+                <span id="practice-ticket-badge" class="pill pill-gold"></span>
+              </div>
+              <div id="practice-ticket-title" class="ticket-title"></div>
+            </div>
+            <div id="practice-subject-pin" class="subject-pin hidden">
+              <div class="eyebrow">Email subject</div>
+              <div id="practice-subject-text" class="subject-text"></div>
+            </div>
+            <div id="practice-body-header" class="body-eyebrow-bar hidden">
+              <div class="eyebrow">Email message</div>
+            </div>
+            <div class="card-scroll-wrap">
+              <div class="card-body">
+                <div id="practice-body-text" class="message-inner"></div>
+              </div>
+            </div>
+          </article>
+
+          <div class="action-dock">
+            <p id="practice-prompt" class="decision-prompt"></p>
+            <div id="practice-actions" class="hero-grid cols-2"></div>
+            <div id="practice-reasons" class="reason-panel hidden"></div>
+            <div id="practice-feedback" class="banner banner-info hidden" role="status"
+              style="margin-top:12px;">
+              <span id="practice-feedback-text"></span>
+              <div class="banner-actions">
+                <button type="button" id="practice-next-btn" class="pill pill-primary">
+                  Next example
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="view-labeling" class="hidden">
@@ -592,23 +746,24 @@ def _assemble_html(payload: dict[str, Any]) -> str:
           <div id="active-card-box">
             <div class="card-meta-row">
               <div id="card-meta-pills" class="card-meta-pills"></div>
-              <div>
-                <button type="button" id="item-jump-btn" class="item-jump-btn"
-                  title="Click to jump to an item number">Item 1</button>
-                <input type="number" id="item-jump-input" class="item-jump-input hidden"
-                  min="1" aria-label="Jump to item number">
-              </div>
+              <span id="item-counter" class="item-counter">Message 1 of 1</span>
             </div>
 
             <article id="main-card" class="card" tabindex="-1">
               <div id="ticket-context-pin" class="ticket-pin hidden">
-                <div class="eyebrow">Ticket</div>
+                <div class="ticket-pin-head">
+                  <span class="eyebrow">Ticket being checked</span>
+                  <span id="ticket-key-badge" class="pill pill-gold"></span>
+                </div>
                 <div id="ticket-title" class="ticket-title"></div>
                 <div id="ticket-desc" class="ticket-desc"></div>
               </div>
               <div id="subject-pin" class="subject-pin hidden">
-                <div class="eyebrow">Subject</div>
+                <div class="eyebrow">Email subject</div>
                 <div id="subject-text" class="subject-text"></div>
+              </div>
+              <div id="email-body-pin" class="body-eyebrow-bar hidden">
+                <div class="eyebrow">Email message</div>
               </div>
               <div id="card-scroll-wrap" class="card-scroll-wrap">
                 <div id="card-body" class="card-body">
@@ -621,19 +776,22 @@ def _assemble_html(payload: dict[str, Any]) -> str:
             </article>
 
             <div class="action-dock">
+              {decision_prompt_html}
               {label_buttons_html}
+              {canonical_link_reason_block}
 
               <div class="secondary-bar">
                 <div class="secondary-left">
-                  <button type="button" id="unsure-btn" class="{unsure_cls}" aria-pressed="false">
+                  <button type="button" id="unsure-btn" class="{unsure_cls}"
+                    aria-pressed="false"{unsure_reason_attr}>
                     <svg class="icon" aria-hidden="true"><use href="#icon-flag"/></svg>
-                    <span>Unsure</span>
+                    <span>{unsure_label}</span>
                     <span class="keycap">U</span>
                   </button>
-                  {reason_pills_html}
+                  {legacy_link_reason_block}
                   <button type="button" id="note-toggle-btn" class="{note_btn_cls}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>
-                    <span id="note-toggle-label">+ Note</span>
+                    <span id="note-toggle-label">Something looks unusual?</span>
                     <span class="keycap">/</span>
                   </button>
                 </div>
@@ -641,19 +799,20 @@ def _assemble_html(payload: dict[str, Any]) -> str:
                 <div class="secondary-nav">
                   <button type="button" id="prev-btn" class="pill">
                     <svg class="icon" aria-hidden="true"><use href="#icon-prev"/></svg>
-                    <span>Prev</span>
+                    <span>Previous</span>
                   </button>
                   <button type="button" id="next-btn" class="pill">
-                    <span>Next</span>
+                    <span>Next item</span>
                     <svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg>
                   </button>
                   <button type="button" id="next-unlabeled-btn" class="pill pill-accent">
-                    <span>Next unlabeled</span>
+                    <span>Next unanswered</span>
                   </button>
                 </div>
               </div>
 
               <div id="note-drawer" class="note-drawer hidden">
+                {sentiment_anomalies_html}
                 <label class="sr-only" for="note-input">Optional annotation note</label>
                 <textarea id="note-input" class="note-input" maxlength="140"
                   placeholder="Optional note (max 140 chars; Esc for shortcuts)"></textarea>
@@ -667,14 +826,17 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         </div>
 
         <div id="view-finish" class="panel-card hidden">
-          <h1 id="finish-heading" class="display-title">All labeled.</h1>
+          <h1 id="finish-heading" class="display-title">All answered.</h1>
           <div class="gold-rule" aria-hidden="true"></div>
           <div id="finish-pills" class="step-row"></div>
-          <p class="lead-copy">Send the downloaded file back to whoever shared this with you.</p>
+          <p class="lead-copy">
+            Download your answers below, then attach and return the downloaded file
+            to whoever shared this worksheet with you.
+          </p>
           <div class="step-row">
             <button type="button" id="finish-download-btn" class="pill pill-primary">
               <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
-              <span>Download completed CSV</span>
+              <span>Download my answers</span>
             </button>
             <button type="button" id="finish-review-btn" class="pill">Review answers</button>
           </div>
@@ -698,10 +860,87 @@ def _assemble_html(payload: dict[str, Any]) -> str:
     role="dialog" aria-modal="true" aria-labelledby="display-title">
     <div class="sheet">
       <div class="sheet-head">
-        <h2 id="display-title" class="sheet-title">Display</h2>
-        <button type="button" class="pill" data-close-sheet="true" aria-label="Close display sheet">
+        <h2 id="display-title" class="sheet-title">Text size</h2>
+        <button type="button" class="pill" data-close-sheet="true" aria-label="Close text size">
           <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
         </button>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Text size</span>
+        <div class="option-row">
+          <button type="button" class="pill" data-pref="text_size" data-opt="s">S</button>
+          <button type="button" class="pill" data-pref="text_size" data-opt="m">M</button>
+          <button type="button" class="pill" data-pref="text_size" data-opt="l">L</button>
+          <button type="button" class="pill" data-pref="text_size" data-opt="xl">XL</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Theme</span>
+        <div class="option-row">
+          <button type="button" class="pill" data-pref="theme" data-opt="paper">Paper</button>
+          <button type="button" class="pill" data-pref="theme" data-opt="linen">Linen</button>
+          <button type="button" class="pill" data-pref="theme" data-opt="dusk">Dusk</button>
+          <button type="button" class="pill" data-pref="theme" data-opt="auto">Auto</button>
+        </div>
+      </div>
+      <div class="option-row">
+        <button type="button" id="more-settings-btn" class="pill pill-accent">
+          More settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sheet-guide" class="backdrop hidden"
+    role="dialog" aria-modal="true" aria-labelledby="guide-sheet-title">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="guide-sheet-title" class="sheet-title">Quick Guide</h2>
+        <button type="button" class="pill" data-close-sheet="true" aria-label="Close guide sheet">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div id="guide-sheet-body"></div>
+    </div>
+  </div>
+
+  <div id="sheet-constellation" class="backdrop hidden"
+    role="dialog" aria-modal="true" aria-labelledby="constellation-title">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="constellation-title" class="sheet-title">Worksheet overview</h2>
+        <button type="button" class="pill" data-close-sheet="true" aria-label="Close overview">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--ink2);">
+        Lit dot = answered, ring = unsure, halo = current item. Click any dot to open it.
+      </p>
+      <div id="constellation-grid" class="constellation-grid"></div>
+    </div>
+  </div>
+
+  <div id="sheet-help" class="backdrop hidden"
+    role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="help-title" class="sheet-title">Help &amp; Settings</h2>
+        <button type="button" class="pill" data-close-sheet="true" aria-label="Close help">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Navigation &amp; practice</span>
+        <div class="option-row">
+          <button type="button" id="help-overview-btn" class="pill">
+            <svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>
+            <span>Worksheet overview</span>
+          </button>
+          <button type="button" id="help-practice-btn" class="pill">
+            Try 4 quick practice examples
+          </button>
+          <button type="button" id="show-welcome-btn" class="pill">Show welcome screen</button>
+        </div>
       </div>
       <div class="setting-group">
         <span class="setting-label">Theme</span>
@@ -742,7 +981,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         <div>
           <div style="font-weight:600;font-size:13px;">Gentle auto-advance</div>
           <div style="font-size:12px;color:var(--muted);">
-            Move to next unlabeled 700ms after labeling
+            Move to next unanswered 700ms after answering
           </div>
         </div>
         <button type="button" id="pref-auto-advance" class="pill"
@@ -756,47 +995,6 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         <button type="button" id="pref-rest-reminders" class="pill pill-primary"
           aria-pressed="true">On</button>
       </div>
-    </div>
-  </div>
-
-  <div id="sheet-guide" class="backdrop hidden"
-    role="dialog" aria-modal="true" aria-labelledby="guide-sheet-title">
-    <div class="sheet">
-      <div class="sheet-head">
-        <h2 id="guide-sheet-title" class="sheet-title">Quick Guide</h2>
-        <button type="button" class="pill" data-close-sheet="true" aria-label="Close guide sheet">
-          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
-        </button>
-      </div>
-      <div id="guide-sheet-body"></div>
-    </div>
-  </div>
-
-  <div id="sheet-constellation" class="backdrop hidden"
-    role="dialog" aria-modal="true" aria-labelledby="constellation-title">
-    <div class="sheet">
-      <div class="sheet-head">
-        <h2 id="constellation-title" class="sheet-title">Worksheet Map</h2>
-        <button type="button" class="pill" data-close-sheet="true" aria-label="Close map">
-          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
-        </button>
-      </div>
-      <p style="margin:0;font-size:13px;color:var(--ink2);">
-        Lit dot = labeled, ring = flagged unsure, halo = current item. Click any dot to jump.
-      </p>
-      <div id="constellation-grid" class="constellation-grid"></div>
-    </div>
-  </div>
-
-  <div id="sheet-help" class="backdrop hidden"
-    role="dialog" aria-modal="true" aria-labelledby="help-title">
-    <div class="sheet">
-      <div class="sheet-head">
-        <h2 id="help-title" class="sheet-title">Shortcuts &amp; Resume</h2>
-        <button type="button" class="pill" data-close-sheet="true" aria-label="Close shortcuts">
-          <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>
-        </button>
-      </div>
       <div class="setting-group">
         <span class="setting-label">Resume from CSV</span>
         <p style="margin:0;font-size:13px;color:var(--ink2);">
@@ -807,19 +1005,15 @@ def _assemble_html(payload: dict[str, Any]) -> str:
           <button type="button" id="resume-trigger-btn" class="pill pill-accent">
             Load CSV to resume
           </button>
-          <button type="button" id="show-welcome-btn" class="pill">Show welcome card</button>
         </div>
         <div id="resume-error" class="banner hidden" role="status"></div>
       </div>
-      <div class="setting-group">
-        <span class="setting-label">Keyboard shortcuts</span>
-        <table class="shortcut-table">
+      <details class="guide-acc">
+        <summary>Keyboard shortcuts (optional)</summary>
+        <table class="shortcut-table" style="margin-top:8px;">
           <tbody>{shortcut_rows_html}</tbody>
         </table>
-        <p style="margin:4px 0 0;font-size:12px;color:var(--muted);">
-          Gentle auto-advance can be enabled inside Aa Display settings.
-        </p>
-      </div>
+      </details>
     </div>
   </div>
 
@@ -879,6 +1073,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[0],
                 "label": "Negative",
+                "subtitle": "Frustration or criticism",
                 "keycap": "1",
                 "tone": "neg",
                 "icon": "icon-neg",
@@ -886,6 +1081,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[1],
                 "label": "Neutral",
+                "subtitle": "Factual or matter-of-fact",
                 "keycap": "2",
                 "tone": "neu",
                 "icon": "icon-neu",
@@ -893,6 +1089,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[2],
                 "label": "Positive",
+                "subtitle": "Warmth or praise",
                 "keycap": "3",
                 "tone": "pos",
                 "icon": "icon-pos",
@@ -906,14 +1103,17 @@ def _render_annotator_html(
         label_options = [
             {
                 "value": "true",
-                "label": "Yes, true link",
+                "label": "Yes, it discusses this ticket",
+                "subtitle": "The email's own words discuss this ticket's work or status.",
                 "keycap": "Y",
                 "tone": "pos",
                 "icon": "icon-check",
+                "reason_map": "SUBSTANTIVE",
             },
             {
                 "value": "false",
-                "label": "No, false positive",
+                "label": "No, not about this ticket",
+                "subtitle": "The ticket number is incidental, quoted, automated, or unrelated.",
                 "keycap": "N",
                 "tone": "neg",
                 "icon": "icon-cross",
