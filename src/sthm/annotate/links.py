@@ -884,11 +884,16 @@ def _load_completed_link_sheet(path: Path) -> list[dict[str, Any]]:
 
 def _load_link_key(
     path: Path,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+) -> tuple[
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[tuple[str, str], dict[str, Any]],
+]:
     if not path.is_file():
         raise FileNotFoundError(f"Link sample key not found: {path}")
     by_item_id: dict[str, dict[str, Any]] = {}
     by_link_id: dict[str, dict[str, Any]] = {}
+    by_pair: dict[tuple[str, str], dict[str, Any]] = {}
     with path.open("r", encoding="utf-8") as fh:
         for line in fh:
             stripped = line.strip()
@@ -902,7 +907,14 @@ def _load_link_key(
             link_id = row.get("link_id")
             if link_id is not None and str(link_id).strip():
                 by_link_id[str(link_id).strip()] = row
-    return by_item_id, by_link_id
+            uid_val = row.get("uid")
+            tkey_val = row.get("ticket_key")
+            if uid_val is not None and tkey_val is not None:
+                uid_clean = str(uid_val).strip()
+                tkey_clean = str(tkey_val).strip().upper()
+                if uid_clean and tkey_clean:
+                    by_pair[(uid_clean, tkey_clean)] = row
+    return by_item_id, by_link_id, by_pair
 
 
 def _compute_precision_bundle(
@@ -975,7 +987,7 @@ def evaluate_link_audit(
 ) -> dict[str, Any]:
     """Compute unweighted, per-stratum, and stratum-weighted precision plus Contingency C3 check."""
     sheet_rows = _load_completed_link_sheet(Path(sheet_path))
-    by_item_id, by_link_id = _load_link_key(Path(key_path))
+    by_item_id, by_link_id, by_pair = _load_link_key(Path(key_path))
     if not sheet_rows:
         raise ValueError("Link audit worksheet contains zero rows")
 
@@ -993,10 +1005,15 @@ def evaluate_link_audit(
         raw_link_id = row.get("link_id")
         item_id = "" if raw_item_id is None else str(raw_item_id).strip()
         link_id = "" if raw_link_id is None else str(raw_link_id).strip()
-        if not item_id and not link_id:
+        uid_str = "" if row.get("uid") is None else str(row.get("uid")).strip()
+        tkey_upper = (
+            "" if row.get("ticket_key") is None else str(row.get("ticket_key")).strip().upper()
+        )
+        pair_token = f"{uid_str}|{tkey_upper}" if (uid_str and tkey_upper) else ""
+        row_token = link_id or item_id or pair_token
+        if not row_token:
             raise ValueError(f"Missing item_id at worksheet row {idx}")
 
-        row_token = link_id or item_id
         if row_token in seen_row_ids:
             raise ValueError(f"Duplicate item_id {row_token!r} in worksheet")
         seen_row_ids.add(row_token)
@@ -1006,6 +1023,8 @@ def evaluate_link_audit(
             key_entry = by_link_id.get(link_id)
         if key_entry is None and item_id:
             key_entry = by_item_id.get(item_id)
+        if key_entry is None and uid_str and tkey_upper:
+            key_entry = by_pair.get((uid_str, tkey_upper))
         if key_entry is None:
             raise ValueError(f"Unknown item_id {row_token!r} not present in {key_path}")
 

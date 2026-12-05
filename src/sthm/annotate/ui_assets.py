@@ -881,6 +881,23 @@ mark.key-mark {
 
 .hero-btn:hover { transform: translateY(-1px); }
 .hero-btn:active { transform: scale(0.98); }
+.hero-btn:disabled,
+button.pill:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.inline-lock-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  margin-top: 6px;
+}
+
+.inline-lock-chip {
+  margin-top: 0;
+}
 
 .hero-btn[data-tone="neg"] {
   background: var(--neg-tint);
@@ -974,6 +991,26 @@ mark.key-mark {
   font-weight: 700;
   color: var(--ink);
   margin-bottom: 10px;
+}
+
+.reason-panel-hint {
+  font-size: 12px;
+  color: var(--ink2);
+  margin: -4px 0 10px;
+}
+
+.worked-ex-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.worked-ex-item {
+  font-size: 12px;
+  color: var(--ink2);
+  line-height: 1.45;
 }
 
 .reason-grid {
@@ -2111,6 +2148,32 @@ CORE_JS = r"""
     return { status: "invalid", isValid: false, error: "Invalid is_true_link value." };
   }
 
+  function repairSentimentR11(st) {
+    var codes = st && Array.isArray(st.anomaly_codes) ? st.anomaly_codes.slice() : [];
+    var nextLabel = st && st.label ? String(st.label) : "";
+    var nextUnsure = st && st.unsure ? String(st.unsure) : "";
+    var changed = false;
+    if (codes.indexOf("LANG") !== -1 && nextUnsure !== "1") {
+      nextUnsure = "1";
+      changed = true;
+    }
+    if (codes.indexOf("BOT") !== -1 && nextLabel !== "neutral") {
+      nextLabel = "neutral";
+      changed = true;
+    }
+    return {
+      state: {
+        label: nextLabel,
+        unsure: nextUnsure,
+        reason_code: st && st.reason_code ? String(st.reason_code) : "",
+        tags: st && Array.isArray(st.tags) ? st.tags.slice() : [],
+        anomaly_codes: codes,
+        note: st && st.note ? String(st.note) : ""
+      },
+      changed: changed
+    };
+  }
+
   function isItemComplete(dataset, st) {
     if (!st) return false;
     var mode = dataset ? dataset.mode : "";
@@ -2280,6 +2343,7 @@ CORE_JS = r"""
     var conflictCount = 0;
     var unchangedCount = 0;
     var matchedCount = 0;
+    var r11RepairedCount = 0;
     var conflicts = [];
     var seenTokens = {};
 
@@ -2397,9 +2461,28 @@ CORE_JS = r"""
         ? nextAnomalies
         : (cur.anomaly_codes || []).slice();
 
+      if (mode === "sentiment") {
+        var csvPre = {
+          label: normLabel,
+          unsure: hasUnsure ? normUnsure : "",
+          reason_code: "",
+          tags: [],
+          anomaly_codes: nextAnomalies,
+          note: nextNote
+        };
+        var csvRepaired = repairSentimentR11(csvPre);
+        if (csvRepaired.changed) {
+          r11RepairedCount += 1;
+        }
+        normLabel = csvRepaired.state.label;
+        if (hasUnsure && csvRepaired.state.unsure) {
+          normUnsure = csvRepaired.state.unsure;
+        }
+      }
+
       var nextRc = normReason || cur.reason_code || "";
       if (csvNonEmpty) {
-        useCsvStates[rowKey] = {
+        var useEntry = {
           label: normLabel || cur.label || "",
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
           reason_code: hasReasonCode ? nextRc : (cur.reason_code || ""),
@@ -2407,6 +2490,9 @@ CORE_JS = r"""
           anomaly_codes: hasNote ? mergedAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
+        useCsvStates[rowKey] = mode === "sentiment"
+          ? repairSentimentR11(useEntry).state
+          : useEntry;
       }
 
       var curComplete = isItemComplete(dataset, cur);
@@ -2420,7 +2506,7 @@ CORE_JS = r"""
       );
 
       if (!curComplete && csvComplete) {
-        fillBlanksStates[rowKey] = {
+        var fillEntry1 = {
           label: normLabel,
           unsure: hasUnsure ? (normUnsure || cur.unsure || "") : (cur.unsure || ""),
           reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
@@ -2428,12 +2514,15 @@ CORE_JS = r"""
           anomaly_codes: hasNote ? mergedAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? (nextNote || cur.note || "") : (cur.note || "")
         };
+        fillBlanksStates[rowKey] = mode === "sentiment"
+          ? repairSentimentR11(fillEntry1).state
+          : fillEntry1;
         filledCount += 1;
       } else if (curComplete && csvComplete && differs) {
         conflictCount += 1;
         conflicts.push(resolved.idx + 1);
       } else if (!curNonEmpty && csvNonEmpty) {
-        fillBlanksStates[rowKey] = {
+        var fillEntry2 = {
           label: normLabel,
           unsure: hasUnsure ? normUnsure : (cur.unsure || ""),
           reason_code: hasReasonCode ? normReason : (cur.reason_code || ""),
@@ -2441,6 +2530,9 @@ CORE_JS = r"""
           anomaly_codes: hasNote ? nextAnomalies : (cur.anomaly_codes || []).slice(),
           note: hasNote ? nextNote : (cur.note || "")
         };
+        fillBlanksStates[rowKey] = mode === "sentiment"
+          ? repairSentimentR11(fillEntry2).state
+          : fillEntry2;
         filledCount += 1;
       } else {
         unchangedCount += 1;
@@ -2453,6 +2545,7 @@ CORE_JS = r"""
       filledCount: filledCount,
       conflictCount: conflictCount,
       unchangedCount: unchangedCount,
+      r11RepairedCount: r11RepairedCount,
       conflicts: conflicts,
       fillBlanksStates: fillBlanksStates,
       useCsvStates: useCsvStates
@@ -2499,6 +2592,9 @@ CORE_JS = r"""
       var st = states[rk] || {
         label: "", unsure: "", reason_code: "", tags: [], anomaly_codes: [], note: ""
       };
+      if (mode === "sentiment") {
+        st = repairSentimentR11(st).state;
+      }
       var rowObj = {};
       for (var c = 0; c < columns.length; c += 1) {
         var col = columns[c];
@@ -2525,14 +2621,18 @@ CORE_JS = r"""
     return out;
   }
 
-  function formatExportFilename(sourceFilename, isPartial) {
+  function formatExportFilename(sourceFilename, isPartial, datasetHash, dateStamp) {
     var base = String(sourceFilename || "worksheet.csv");
-    if (!isPartial) return base;
     var dotIdx = base.lastIndexOf(".");
-    if (dotIdx > 0) {
-      return base.slice(0, dotIdx) + "_partial" + base.slice(dotIdx);
-    }
-    return base + "_partial.csv";
+    var stem = dotIdx > 0 ? base.slice(0, dotIdx) : base;
+    var ext = dotIdx > 0 ? base.slice(dotIdx) : ".csv";
+    var parts = [stem];
+    var hashPart = datasetHash ? String(datasetHash).trim().slice(0, 8) : "";
+    var datePart = dateStamp ? String(dateStamp).trim() : "";
+    if (hashPart) parts.push(hashPart);
+    if (datePart) parts.push(datePart);
+    if (isPartial) parts.push("partial");
+    return parts.join("_") + ext;
   }
 
   var STHMCore = {
@@ -2544,6 +2644,7 @@ CORE_JS = r"""
     getRowKey: getRowKey,
     normalizeReasonCode: normalizeReasonCode,
     validateLinkDecision: validateLinkDecision,
+    repairSentimentR11: repairSentimentR11,
     isItemComplete: isItemComplete,
     parseCsv: parseCsv,
     serializeCsv: serializeCsv,
@@ -2608,6 +2709,8 @@ UI_JS = r"""
   var undoStack = [];
   var autoAdvanceTimer = null;
   var lastMilestones = { 25: false, 50: false, 75: false, 100: false };
+  var lastBackupNudgeCount = 0;
+  var r11LoadRepaired = 0;
   var storageBroken = false;
   var hasRealSave = false;
   var lastSavedTime = "";
@@ -2695,25 +2798,25 @@ UI_JS = r"""
     ],
     links: [
       {
-        ticket_key: "HDFS-204",
+        ticket_key: "HDFS-90204",
         ticket_title: "Reduce lock wait time in block scanner",
-        email_subject: "Re: HDFS-204 lock wait benchmark",
+        email_subject: "Re: HDFS-90204 lock wait benchmark",
         email_body:
-          "I ran the v2 patch with 200 concurrent readers on HDFS-204. " +
+          "I ran the v2 patch with 200 concurrent readers on HDFS-90204. " +
           "Throughput improved by 14 percent.",
         answer_label: "true",
         answer_reason: "SUBSTANTIVE",
         explain:
-          "Yes, the email's own prose shares results about this specific " +
-          "ticket's patch (L3)."
+          "Yes, a person wrote this email and its own words share results " +
+          "about this ticket's patch (L3)."
       },
       {
-        ticket_key: "YARN-318",
+        ticket_key: "YARN-90318",
         ticket_title: "Clean up stale container tokens",
         email_subject: "[VOTE] Release candidate RC1",
         email_body:
-          "Included tickets in RC1: HADOOP-101, HDFS-202, YARN-318, MAPREDUCE-405, " +
-          "YARN-412. Please reply with your vote.",
+          "Included tickets in RC1: HADOOP-90101, HDFS-90202, YARN-90318, MAPREDUCE-90405, " +
+          "YARN-90412. Please reply with your vote.",
         answer_label: "false",
         answer_reason: "BULK",
         explain:
@@ -2721,9 +2824,9 @@ UI_JS = r"""
           "with no individual discussion (L4)."
       },
       {
-        ticket_key: "MAPREDUCE-512",
+        ticket_key: "MAPREDUCE-90512",
         ticket_title: "Fix shuffle retry timer overflow",
-        email_subject: "Re: MAPREDUCE-512",
+        email_subject: "Re: MAPREDUCE-90512",
         email_body:
           "Folks, the community meetup shifts to Thursday afternoon. " +
           "Please reply if you need vegetarian lunch.",
@@ -2734,11 +2837,11 @@ UI_JS = r"""
           "the message is about an unrelated meetup (L7)."
       },
       {
-        ticket_key: "HADOOP-609",
+        ticket_key: "HADOOP-90609",
         ticket_title: "Clarify timeout configuration warning",
         email_subject: "Re: Retry backoff defaults",
         email_body:
-          "We saw a similar timeout pattern in HADOOP-609 last year, " +
+          "We saw a similar timeout pattern in HADOOP-90609 last year, " +
           "so let us keep a cautious default here.",
         answer_label: "false",
         answer_reason: "PASSING",
@@ -2759,10 +2862,18 @@ UI_JS = r"""
 
   function initStatesFromDataset() {
     var items = dataset.items || [];
+    var repaired = 0;
     for (var i = 0; i < items.length; i += 1) {
       var item = items[i];
-      itemStates[rowKeyForItem(item)] = Core.extractItemStateFromRow(dataset, item);
+      var st = Core.extractItemStateFromRow(dataset, item);
+      if (dataset.mode === "sentiment") {
+        var check = Core.repairSentimentR11(st);
+        if (check.changed) repaired += 1;
+        st = check.state;
+      }
+      itemStates[rowKeyForItem(item)] = st;
     }
+    return repaired;
   }
 
   function loadPersistedState() {
@@ -2786,13 +2897,14 @@ UI_JS = r"""
     var stateRes = storage.get(stateKey);
     if (!stateRes.ok) {
       storageBroken = true;
-      return false;
+      return { hadSaved: false, repairedCount: 0 };
     }
-    if (!stateRes.value) return false;
+    if (!stateRes.value) return { hadSaved: false, repairedCount: 0 };
     try {
       var saved = JSON.parse(stateRes.value);
       if (saved && saved.states && typeof saved.states === "object") {
         var rowKeys = Object.keys(saved.states);
+        var repairedSaved = 0;
         for (var j = 0; j < rowKeys.length; j += 1) {
           var rk = rowKeys[j];
           if (Object.prototype.hasOwnProperty.call(itemStates, rk)) {
@@ -2806,7 +2918,7 @@ UI_JS = r"""
               entryAnomalies = migrated.codes;
               entryNote = migrated.freeText;
             }
-            itemStates[rk] = {
+            var loadedEntry = {
               label: entry.label || "",
               unsure: entry.unsure || "",
               reason_code: entry.reason_code || "",
@@ -2814,6 +2926,12 @@ UI_JS = r"""
               anomaly_codes: entryAnomalies,
               note: entryNote
             };
+            if (dataset.mode === "sentiment") {
+              var rep = Core.repairSentimentR11(loadedEntry);
+              if (rep.changed) repairedSaved += 1;
+              loadedEntry = rep.state;
+            }
+            itemStates[rk] = loadedEntry;
           }
         }
         if (
@@ -2827,10 +2945,10 @@ UI_JS = r"""
           lastSavedTime = String(saved.lastSavedTime);
           hasRealSave = true;
         }
-        return true;
+        return { hadSaved: true, repairedCount: repairedSaved };
       }
     } catch (_err) {}
-    return false;
+    return { hadSaved: false, repairedCount: 0 };
   }
 
   function formatClockNow() {
@@ -3098,7 +3216,11 @@ UI_JS = r"""
       var yesText = el("span", "hero-text");
       yesText.appendChild(el("span", "hero-label", "Yes, it discusses this ticket"));
       yesText.appendChild(
-        el("span", "hero-sub", "The email's own words discuss this ticket's work or status.")
+        el(
+          "span",
+          "hero-sub",
+          "A person wrote it, and their own words discuss this ticket's work or status."
+        )
       );
       yesLeft.appendChild(yesText);
       btnYes.appendChild(yesLeft);
@@ -3134,6 +3256,13 @@ UI_JS = r"""
       pReasons.appendChild(
         el("div", "reason-panel-title", "Why is this email not about this ticket? Choose one:")
       );
+      pReasons.appendChild(
+        el(
+          "div",
+          "reason-panel-hint",
+          "If more than one reason fits, pick the first one in this list."
+        )
+      );
       var rGrid = el("div", "reason-grid");
       for (var ri = 0; ri < PRACTICE_REASON_CARDS.length; ri += 1) {
         (function (cardInfo) {
@@ -3167,9 +3296,24 @@ UI_JS = r"""
       pActions.className = "hero-grid cols-3";
 
       var toneChoices = [
-        { toneValue: "negative", tone: "neg", lbl: "Negative", sub: "Frustration or criticism" },
-        { toneValue: "neutral", tone: "neu", lbl: "Neutral", sub: "Factual or matter-of-fact" },
-        { toneValue: "positive", tone: "pos", lbl: "Positive", sub: "Warmth or praise" }
+        {
+          toneValue: "negative",
+          tone: "neg",
+          lbl: "Negative",
+          sub: "Clear frustration, annoyance, or a personal jab"
+        },
+        {
+          toneValue: "neutral",
+          tone: "neu",
+          lbl: "Neutral",
+          sub: "Facts, bugs, routine thanks, LGTM, or calm disagreement"
+        },
+        {
+          toneValue: "positive",
+          tone: "pos",
+          lbl: "Positive",
+          sub: "Strong praise, celebration, or relief"
+        }
       ];
       for (var ti = 0; ti < toneChoices.length; ti += 1) {
         (function (choice) {
@@ -3366,6 +3510,10 @@ UI_JS = r"""
     }
     requestAnimationFrame(updateScrollCues);
 
+    var activeAnomalies = st.anomaly_codes || [];
+    var hasBotLock = dataset.mode === "sentiment" && activeAnomalies.indexOf("BOT") !== -1;
+    var hasLangLock = dataset.mode === "sentiment" && activeAnomalies.indexOf("LANG") !== -1;
+
     var isLinkUndecided = (
       dataset.mode === "links" &&
       hasCol("reason_code") &&
@@ -3373,22 +3521,46 @@ UI_JS = r"""
       st.unsure === "1" &&
       st.reason_code === "OTHER"
     );
-    var radios = document.querySelectorAll(".hero-btn[data-value]");
+    var radios = document.querySelectorAll("#view-labeling .hero-btn[data-value]");
     for (var r = 0; r < radios.length; r += 1) {
       var rb = radios[r];
-      var isChecked = !isLinkUndecided && rb.getAttribute("data-value") === st.label;
+      var rVal = rb.getAttribute("data-value");
+      var isChecked = !isLinkUndecided && rVal === st.label;
+      var lockDisabled = hasBotLock && rVal !== "neutral";
+      rb.disabled = lockDisabled;
+      if (lockDisabled) {
+        rb.setAttribute("aria-disabled", "true");
+      } else {
+        rb.removeAttribute("aria-disabled");
+      }
       rb.setAttribute("aria-checked", isChecked ? "true" : "false");
       rb.setAttribute("tabindex", isChecked || (!st.label && r === 0) ? "0" : "-1");
+    }
+
+    var botLockHint = document.getElementById("bot-lock-hint");
+    if (botLockHint) {
+      botLockHint.classList.toggle("hidden", !hasBotLock);
     }
 
     var unsureBtn = document.getElementById("unsure-btn");
     if (unsureBtn) {
       unsureBtn.classList.toggle("hidden", !hasCol("unsure"));
-      unsureBtn.setAttribute("aria-pressed", st.unsure === "1" ? "true" : "false");
+      var unsureActive = hasLangLock || st.unsure === "1";
+      unsureBtn.setAttribute("aria-pressed", unsureActive ? "true" : "false");
+      unsureBtn.disabled = hasLangLock;
+      if (hasLangLock) {
+        unsureBtn.setAttribute("aria-disabled", "true");
+      } else {
+        unsureBtn.removeAttribute("aria-disabled");
+      }
+    }
+
+    var langLockHint = document.getElementById("lang-lock-hint");
+    if (langLockHint) {
+      langLockHint.classList.toggle("hidden", !hasLangLock);
     }
 
     var anomalyChecks = document.querySelectorAll(".anomaly-check");
-    var activeAnomalies = st.anomaly_codes || [];
     for (var a = 0; a < anomalyChecks.length; a += 1) {
       var codeAttr = anomalyChecks[a].getAttribute("data-anomaly");
       anomalyChecks[a].checked = activeAnomalies.indexOf(codeAttr) !== -1;
@@ -3525,24 +3697,50 @@ UI_JS = r"""
   }
 
   function checkMilestones(prevLabeled, nextLabeled, total) {
-    if (total <= 0 || nextLabeled <= prevLabeled) return;
+    if (total <= 0 || nextLabeled <= prevLabeled) return false;
     var pct = Math.floor((nextLabeled / total) * 100);
+    var fiftyBucket = Math.floor(nextLabeled / 50) * 50;
     if (nextLabeled === total && !lastMilestones[100]) {
       lastMilestones[100] = true;
+      lastBackupNudgeCount = Math.max(lastBackupNudgeCount, fiftyBucket);
       showToast("All " + String(total) + " answered. Thank you.", "See summary", function () {
         viewMode = "finish";
         renderCurrentCard(false);
       });
-    } else if (pct >= 75 && !lastMilestones[75]) {
-      lastMilestones[75] = true;
-      showToast("Three quarters done", "Save backup", function () { exportCsv(false); });
-    } else if (pct >= 50 && !lastMilestones[50]) {
-      lastMilestones[50] = true;
-      showToast("Halfway there", "Save backup", function () { exportCsv(false); });
-    } else if (pct >= 25 && !lastMilestones[25]) {
-      lastMilestones[25] = true;
-      showToast("A quarter of the way");
+      return true;
     }
+    if (pct >= 75 && !lastMilestones[75]) {
+      lastMilestones[75] = true;
+      lastBackupNudgeCount = Math.max(lastBackupNudgeCount, fiftyBucket);
+      showToast("Three quarters done", "Save backup", function () { exportCsv(false); });
+      return true;
+    }
+    if (pct >= 50 && !lastMilestones[50]) {
+      lastMilestones[50] = true;
+      lastBackupNudgeCount = Math.max(lastBackupNudgeCount, fiftyBucket);
+      showToast("Halfway there", "Save backup", function () { exportCsv(false); });
+      return true;
+    }
+    if (pct >= 25 && !lastMilestones[25]) {
+      lastMilestones[25] = true;
+      lastBackupNudgeCount = Math.max(lastBackupNudgeCount, fiftyBucket);
+      showToast("A quarter of the way");
+      return true;
+    }
+    if (
+      nextLabeled < total &&
+      nextLabeled >= 50 &&
+      Math.floor(nextLabeled / 50) > Math.floor(lastBackupNudgeCount / 50)
+    ) {
+      lastBackupNudgeCount = fiftyBucket;
+      showToast(
+        String(nextLabeled) + " items done. Good time to download a backup.",
+        "Save backup",
+        function () { exportCsv(false); }
+      );
+      return true;
+    }
+    return false;
   }
 
   function pushUndo(rk, snapshot) {
@@ -3599,6 +3797,14 @@ UI_JS = r"""
     var item = dataset.items[currentIndex];
     var rk = rowKeyForItem(item);
     var cur = itemStates[rk];
+    if (
+      dataset.mode === "sentiment" &&
+      (cur.anomaly_codes || []).indexOf("BOT") !== -1 &&
+      newValue !== "neutral"
+    ) {
+      showToast("Bot messages are always Neutral (R11).");
+      return;
+    }
     var prevProg = Core.computeProgress(dataset.items, itemStates, dataset);
     pushUndo(rk, cur);
     cur.label = newValue;
@@ -3622,15 +3828,13 @@ UI_JS = r"""
     renderCurrentCard(false, true);
 
     var completeNow = Core.isItemComplete(dataset, cur);
-    if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
-      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
-    } else {
+    var milestoneShown = checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
+    if (!milestoneShown) {
       var noun = dataset.mode === "links" ? "Email " : "Message ";
       var msg = (dataset.mode === "links" && hasCol("reason_code") && !completeNow)
         ? noun + String(currentIndex + 1) + ": choose why it is not about this ticket."
         : noun + String(currentIndex + 1) + " set to " + labelWordForToast(newValue) + ".";
       showToast(msg, "Undo", runUndo);
-      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     }
 
     if (prefs.auto_advance && completeNow && nextProg.unlabeled > 0) {
@@ -3654,6 +3858,10 @@ UI_JS = r"""
     var item = dataset.items[currentIndex];
     var rk = rowKeyForItem(item);
     var cur = itemStates[rk];
+    if (dataset.mode === "sentiment" && (cur.anomaly_codes || []).indexOf("LANG") !== -1) {
+      showToast("Non-English items stay marked Unsure (R11).");
+      return;
+    }
     var prevProg = Core.computeProgress(dataset.items, itemStates, dataset);
     pushUndo(rk, cur);
     if (dataset.mode === "links" && hasCol("reason_code")) {
@@ -3701,12 +3909,10 @@ UI_JS = r"""
     var nextProg = Core.computeProgress(dataset.items, itemStates, dataset);
     renderFiltersAndRibbon();
     renderCurrentCard(false, true);
-    if (nextProg.labeled === nextProg.total && prevProg.labeled < nextProg.total) {
-      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
-    } else {
+    var milestoneShown = checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
+    if (!milestoneShown) {
       var friendly = PLAIN_REASON_NAMES[code] || code;
       showToast("Email " + String(currentIndex + 1) + ": " + friendly + ".", "Undo", runUndo);
-      checkMilestones(prevProg.labeled, nextProg.labeled, nextProg.total);
     }
   }
 
@@ -3790,6 +3996,14 @@ UI_JS = r"""
     renderCurrentCard(true);
   }
 
+  function formatDateStampNow() {
+    var d = new Date();
+    var yyyy = String(d.getFullYear());
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    return yyyy + mm + dd;
+  }
+
   function exportCsv(allowCheck) {
     var prog = Core.computeProgress(dataset.items, itemStates, dataset);
     var partial = prog.unlabeled > 0;
@@ -3806,7 +4020,12 @@ UI_JS = r"""
     }
     var rows = Core.buildExportRows(dataset, itemStates);
     var csvString = Core.serializeCsv(dataset.columns, rows);
-    var fname = Core.formatExportFilename(dataset.source_filename, partial);
+    var fname = Core.formatExportFilename(
+      dataset.source_filename,
+      partial,
+      dataset.dataset_hash,
+      formatDateStampNow()
+    );
     var blob = new Blob([csvString], { type: "text/csv;charset=utf-8" });
     var url = URL.createObjectURL(blob);
     var link = el("a");
@@ -3977,7 +4196,12 @@ UI_JS = r"""
           closeAllSheets();
           viewMode = "labeling";
           renderCurrentCard(false);
-          showToast("Loaded CSV (" + String(merged.filledCount) + " items filled)");
+          var r11Suffix = merged.r11RepairedCount > 0
+            ? "; " + String(merged.r11RepairedCount) + " adjusted to match R11"
+            : "";
+          showToast(
+            "Loaded CSV (" + String(merged.filledCount) + " items filled" + r11Suffix + ")"
+          );
         }
       };
       reader.readAsText(file, "utf-8");
@@ -3985,6 +4209,7 @@ UI_JS = r"""
 
     document.getElementById("conflict-use-csv").addEventListener("click", function () {
       if (!pendingConflictMerge) return;
+      var repCount = pendingConflictMerge.r11RepairedCount || 0;
       itemStates = pendingConflictMerge.useCsvStates;
       pendingConflictMerge = null;
       persistState();
@@ -3992,10 +4217,14 @@ UI_JS = r"""
       closeAllSheets();
       viewMode = "labeling";
       renderCurrentCard(false);
-      showToast("Applied labels from CSV");
+      var msg = repCount > 0
+        ? "Applied labels from CSV (" + String(repCount) + " adjusted to match R11)"
+        : "Applied labels from CSV";
+      showToast(msg);
     });
     document.getElementById("conflict-keep-browser").addEventListener("click", function () {
       if (!pendingConflictMerge) return;
+      var repCount = pendingConflictMerge.r11RepairedCount || 0;
       itemStates = pendingConflictMerge.fillBlanksStates;
       pendingConflictMerge = null;
       persistState();
@@ -4003,7 +4232,10 @@ UI_JS = r"""
       closeAllSheets();
       viewMode = "labeling";
       renderCurrentCard(false);
-      showToast("Kept browser labels and filled blanks");
+      var msg = repCount > 0
+        ? "Kept browser labels and filled blanks (" + String(repCount) + " adjusted to match R11)"
+        : "Kept browser labels and filled blanks";
+      showToast(msg);
     });
     document.getElementById("conflict-cancel").addEventListener("click", function () {
       pendingConflictMerge = null;
@@ -4077,6 +4309,7 @@ UI_JS = r"""
         var item = dataset.items[currentIndex];
         var rk = rowKeyForItem(item);
         var cur = itemStates[rk];
+        pushUndo(rk, cur);
         var code = this.getAttribute("data-anomaly");
         var list = (cur.anomaly_codes || []).slice();
         var idx = list.indexOf(code);
@@ -4086,6 +4319,11 @@ UI_JS = r"""
           list.splice(idx, 1);
         }
         cur.anomaly_codes = list;
+        if (dataset.mode === "sentiment") {
+          var repaired = Core.repairSentimentR11(cur);
+          cur = repaired.state;
+          itemStates[rk] = cur;
+        }
         var ni = document.getElementById("note-input");
         if (ni) {
           var prefixOnly = Core.composeSentimentNoteCodes(cur.anomaly_codes, "");
@@ -4095,10 +4333,10 @@ UI_JS = r"""
             ni.value = ni.value.slice(0, allowed);
           }
           cur.note = ni.value;
-          updateNoteCounter(cur);
         }
-        updateNoteButtonState(cur);
         persistState();
+        renderFiltersAndRibbon();
+        renderCurrentCard(false, true);
       });
     }
 
@@ -4277,10 +4515,16 @@ UI_JS = r"""
 
     document.getElementById("tab-reload-btn").addEventListener("click", function () {
       document.getElementById("tab-banner").classList.add("hidden");
-      loadPersistedState();
+      var loadRes = loadPersistedState();
+      if (loadRes.repairedCount > 0) {
+        persistState();
+      }
       renderFiltersAndRibbon();
       renderCurrentCard(false);
-      showToast("Reloaded latest saved progress");
+      var msg = loadRes.repairedCount > 0
+        ? "Reloaded saved progress (" + String(loadRes.repairedCount) + " adjusted for R11)"
+        : "Reloaded latest saved progress";
+      showToast(msg);
     });
     document.getElementById("tab-dismiss-btn").addEventListener("click", function () {
       document.getElementById("tab-banner").classList.add("hidden");
@@ -4324,8 +4568,7 @@ UI_JS = r"""
       }
 
       var target = ev.target;
-      var inInput = target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT");
-      if (inInput) return;
+      if (isTextEntryElement(target)) return;
 
       if (target && target.classList && target.classList.contains("hero-btn")) {
         if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -4435,9 +4678,29 @@ UI_JS = r"""
     }, 15000);
   }
 
+  function isTextEntryElement(node) {
+    if (!node || !node.tagName) return false;
+    var tag = node.tagName.toUpperCase();
+    if (tag === "TEXTAREA") return true;
+    if (tag !== "INPUT") return false;
+    var inputType = String(node.type || "text").toLowerCase();
+    return (
+      inputType === "text" ||
+      inputType === "number" ||
+      inputType === "search" ||
+      inputType === "email" ||
+      inputType === "url" ||
+      inputType === "password"
+    );
+  }
+
   function bootstrap() {
-    initStatesFromDataset();
-    var hadSaved = loadPersistedState();
+    var initRepaired = initStatesFromDataset();
+    var loadInfo = loadPersistedState();
+    r11LoadRepaired = loadInfo.hadSaved ? loadInfo.repairedCount : initRepaired;
+    if (r11LoadRepaired > 0) {
+      persistState();
+    }
     applyPrefs();
     renderSaveStatus();
     renderFiltersAndRibbon();
@@ -4446,10 +4709,11 @@ UI_JS = r"""
     setupEvents();
 
     var prog = Core.computeProgress(dataset.items || [], itemStates, dataset);
+    lastBackupNudgeCount = Math.floor(prog.labeled / 50) * 50;
     if (prog.total > 0 && prog.labeled === prog.total) {
       lastMilestones = { 25: true, 50: true, 75: true, 100: true };
     }
-    viewMode = hadSaved ? "welcome" : "welcome";
+    viewMode = "welcome";
     renderCurrentCard(false);
     document.getElementById("demo-pill").classList.toggle("hidden", !dataset.is_demo);
     var railUse = document.getElementById("guide-rail-body");
@@ -4463,6 +4727,12 @@ UI_JS = r"""
     var appShell = document.getElementById("app-shell");
     if (appShell) {
       appShell.dataset.ready = "true";
+    }
+    if (r11LoadRepaired > 0) {
+      showToast(
+        "Adjusted " + String(r11LoadRepaired) +
+        (r11LoadRepaired === 1 ? " item" : " items") + " to match R11 rules."
+      );
     }
   }
 
@@ -4487,7 +4757,7 @@ def build_guide_html(mode: str) -> str:
     <div class="contrast-row">
       <span class="contrast-quote">"Thanks for the update. LGTM."</span>
       <span class="contrast-label">
-        <strong>Neutral</strong>: ordinary politeness is not automatically positive.
+        <strong>Neutral</strong>: stock polite phrases like thanks, LGTM, or +1 stay neutral.
       </span>
     </div>
     <div class="contrast-row">
@@ -4495,19 +4765,19 @@ def build_guide_html(mode: str) -> str:
         "I disagree with this change because it breaks older versions."
       </span>
       <span class="contrast-label">
-        <strong>Neutral</strong>: polite disagreement is not automatically negative.
+        <strong>Neutral</strong>: calm disagreement is not automatically negative.
       </span>
     </div>
     <div class="contrast-row">
       <span class="contrast-quote">"I am exhausted by having to fix this again."</span>
       <span class="contrast-label">
-        <strong>Negative</strong>: explicit frustration or exhaustion.
+        <strong>Negative</strong>: clear frustration or annoyance.
       </span>
     </div>
     <div class="contrast-row">
       <span class="contrast-quote">"Excellent work! This is a huge improvement."</span>
       <span class="contrast-label">
-        <strong>Positive</strong>: genuine warmth or strong praise.
+        <strong>Positive</strong>: strong praise or relief.
       </span>
     </div>
   </div>
@@ -4515,12 +4785,63 @@ def build_guide_html(mode: str) -> str:
 <div class="guide-card">
   <h4>Helpful reminders</h4>
   <ul>
-    <li>Bug reports, stack traces, and system failure terms describe behavior and stay Neutral.</li>
+    <li>Bug reports, stack traces, and system failure words stay Neutral.</li>
     <li>Polite hedged regret ("unfortunately", "I'm afraid") attached to facts stays Neutral.</li>
     <li>Sarcasm or irony is labeled by its intended polarity when a contradiction cue exists;
       otherwise read literally, or give a best guess plus Unsure.</li>
+    <li>Negative needs clear frustration or annoyance; Positive needs strong praise or relief
+      beyond stock polite phrases like thanks, LGTM, or +1.</li>
   </ul>
 </div>
+<details class="guide-acc" style="margin-bottom:10px;">
+  <summary>Worked examples (15)</summary>
+  <ol class="worked-ex-list">
+    <li class="worked-ex-item"><strong>Neutral (R3):</strong>
+      "Yetus reports -1 overall: -1 unit, TestBlockManager#timed out after 600s.
+      Looks unrelated to this patch; re-triggering the build."</li>
+    <li class="worked-ex-item"><strong>Neutral (R2, R3):</strong>
+      "Seeing this on 3.3.6: java.io.IOException: Failed to replace a bad datanode
+      [STACKTRACE] The writer hangs and never recovers."</li>
+    <li class="worked-ex-item"><strong>Neutral (R4, R5):</strong>
+      "-1 on the current approach. Holding the write lock across the RPC call will block
+      other operations. Please move it outside the lock."</li>
+    <li class="worked-ex-item"><strong>Neutral (R5):</strong>
+      "I disagree with this proposal. Dropping the legacy path will break downstream projects
+      with no deprecation window. Let us revisit after 3.5."</li>
+    <li class="worked-ex-item"><strong>Neutral (R5):</strong>
+      "Unfortunately the rollback does not restore the previous image, so reverting needs a
+      manual step. I will document it."</li>
+    <li class="worked-ex-item"><strong>Negative (R3, R6):</strong>
+      "The NodeManager crashes on startup with this config. Very frustrating to debug;
+      the log says nothing useful."</li>
+    <li class="worked-ex-item"><strong>Negative (R6):</strong>
+      "Did you even read the previous review comments? Same checkstyle violations three times.
+      Please stop wasting reviewers' time."</li>
+    <li class="worked-ex-item"><strong>Negative (R6):</strong>
+      "Second release cutting an RC with known data-loss bugs open.
+      Honestly, I am exhausted by this."</li>
+    <li class="worked-ex-item"><strong>Negative (R8):</strong>
+      "Great, another flaky check failure on a docs-only change. Love that."
+      (Sarcastic praise contradicting a regression is Negative.)</li>
+    <li class="worked-ex-item"><strong>Negative (R6):</strong>
+      "This is a terrible idea. Nobody asked for a new config knob and the whole patch
+      is noise. Closing as Won't Fix."</li>
+    <li class="worked-ex-item"><strong>Neutral (R4):</strong>
+      "Thanks for the patch, LGTM. +1 pending Jenkins."</li>
+    <li class="worked-ex-item"><strong>Neutral (R4, R5, R9):</strong>
+      "Nice cleanup overall, thanks. Two concerns: the retry loop swallows InterruptedException
+      and the key is missing from config. Can you fix those?"</li>
+    <li class="worked-ex-item"><strong>Positive (R7):</strong>
+      "+1 (binding). Verified signatures and ran the client suite.
+      Excellent work on this RC, docs are in much better shape."</li>
+    <li class="worked-ex-item"><strong>Positive (R7):</strong>
+      "Great catch! This race bugged us for months and the new check makes it obvious.
+      Thanks a lot for chasing this down over the weekend."</li>
+    <li class="worked-ex-item"><strong>Neutral + Unsure (R9, R12):</strong>
+      "Re: HDFS-90015 / Finally merged, great news! Though honestly it took far too long and I
+      am still annoyed two releases shipped without it."</li>
+  </ol>
+</details>
 <details class="guide-acc">
   <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">
@@ -4559,9 +4880,9 @@ def build_guide_html(mode: str) -> str:
     return """
 <div class="guide-card">
   <h4>Yes, it discusses this ticket</h4>
-  <p>The email's own words report, ask, propose, or evaluate something about this
-    ticket's content or status (such as its design, bug behavior, patch, backport,
-    revert, duplicate check, assignment, or release inclusion).</p>
+  <p>A person wrote it, and their own words discuss this ticket's work or status.
+    Examples include its design, bug behavior, patch, backport, revert, duplicate check,
+    assignment, or release inclusion.</p>
 </div>
 <div class="guide-card">
   <h4>No, not about this ticket</h4>
@@ -4583,6 +4904,25 @@ def build_guide_html(mode: str) -> str:
   <p>If available context is genuinely not enough to decide, click
     <strong>I cannot tell from the information provided</strong>.</p>
 </div>
+<details class="guide-acc" style="margin-bottom:10px;">
+  <summary>Worked examples (5)</summary>
+  <ol class="worked-ex-list">
+    <li class="worked-ex-item"><strong>Yes (L3):</strong> Ticket HDFS-90001.
+      Subject mentions HDFS-90001; body: "I benchmarked the v2 patch with 200 concurrent
+      readers. Throughput is up 15 percent. Can we split lock acquisition before committing?"</li>
+    <li class="worked-ex-item"><strong>No, Bulk list of tickets (L4):</strong> Ticket YARN-90003.
+      Body: "Changes since the last release: HADOOP-90001, HDFS-90002, YARN-90003,
+      ... (40 keys, no per-key text). Please vote by Friday."</li>
+    <li class="worked-ex-item"><strong>No, Brief passing mention (L5):</strong> Ticket HADOOP-90004.
+      Body: "We hit a similar issue in HADOOP-90004 last year, so I would add a counter here."</li>
+    <li class="worked-ex-item"><strong>Yes (L3):</strong> Ticket YARN-90005.
+      Subject is generic; body: "I checked the v3 patch on YARN-90005 against 500 nodes.
+      Can we hold commit until queue metrics recover?"</li>
+    <li class="worked-ex-item"><strong>No, Subject only, different topic (L7):</strong>
+      Ticket MAPREDUCE-90006. Subject says Re: MAPREDUCE-90006;
+      body: "Folks, the community meetup moves to Thursday. Reply with dietary notes."</li>
+  </ol>
+</details>
 <details class="guide-acc">
   <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">

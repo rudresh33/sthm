@@ -1592,3 +1592,145 @@ def test_link_audit_bidirectional_reason_code_validation_matrix(tmp_path: Path) 
                 out_path=tmp_path / f"bad_rep_{idx_bad}.json",
             )
         assert "SECRET_DO_NOT_ECHO" not in str(exc_bad.value)
+
+
+def test_stamped_filenames_and_duplicate_uid_link_intake(tmp_path: Path) -> None:
+    # 1. evaluate_irr handles provenance-stamped filenames cleanly
+    a1_stamped = tmp_path / "annotator_a1_9ade37ec_20261205.csv"
+    a2_stamped = tmp_path / "annotator_a2_11223344_20261205.csv"
+    for path, labels in (
+        (a1_stamped, ["negative", "neutral", "positive", "neutral"]),
+        (a2_stamped, ["negative", "neutral", "positive", "positive"]),
+    ):
+        with path.open("w", encoding="utf-8-sig", newline="") as fh:
+            writer = csv.DictWriter(
+                fh, fieldnames=list(BLINDED_WORKSHEET_COLUMNS), lineterminator="\n"
+            )
+            writer.writeheader()
+            for idx, lbl in enumerate(labels, start=1):
+                writer.writerow(
+                    {
+                        "item_id": f"ANN-{idx:04d}",
+                        "uid": f"u_{idx}",
+                        "channel": "email",
+                        "scored_text": f"Msg {idx}",
+                        "sentiment": lbl,
+                        "unsure": "0",
+                        "note": "",
+                    }
+                )
+    irr_rep = evaluate_irr(
+        annotator_a_path=a1_stamped,
+        annotator_b_path=a2_stamped,
+        out_path=tmp_path / "irr_stamped.json",
+    )
+    assert irr_rep["n_annotator_a"] == 4
+    assert irr_rep["n_double"] == 4
+    assert irr_rep["human_irr"]["exact_agreement"] == pytest.approx(0.75)
+
+    # 2. evaluate_link_audit handles stamped filenames and 3 duplicate-uid pairs without collision
+    dup_specs = [
+        ("u_dup_1", "YARN-96717", "subject_key", 100, "true", "0", "SUBSTANTIVE"),
+        ("u_dup_1", "MAPREDUCE-96902", "body_key", 200, "false", "0", "PASSING"),
+        ("u_dup_2", "HADOOP-90001", "subject_key", 100, "true", "0", "SUBSTANTIVE"),
+        ("u_dup_2", "HADOOP-90002", "body_key", 200, "false", "0", "BULK"),
+        ("u_dup_3", "HDFS-90321", "subject_key", 100, "false", "0", "HIJACK"),
+        ("u_dup_3", "YARN-90789", "body_key", 200, "false", "1", "OTHER"),
+    ]
+    key_path = tmp_path / "link_sample_key.jsonl"
+    key_rows = [
+        {
+            "item_id": f"A1-{idx:04d}",
+            "link_id": make_link_id(uid, tkey),
+            "uid": uid,
+            "ticket_key": tkey,
+            "link_type": lt,
+            "frame_stratum_size": fsz,
+            "sample_stratum_size": 3,
+            "split_era": "val",
+        }
+        for idx, (uid, tkey, lt, fsz, _t, _u, _rc) in enumerate(dup_specs, start=1)
+    ]
+    key_path.write_text(
+        "\n".join(json.dumps(r) for r in key_rows) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    stamped_link_csv = tmp_path / "link_audit_a1_7ed9520f_20261205.csv"
+    with stamped_link_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(
+            fh, fieldnames=list(LINK_AUDIT_WORKSHEET_COLUMNS), lineterminator="\n"
+        )
+        writer.writeheader()
+        for krow, (_uid, _tkey, _lt, _fsz, is_t, uns, rc) in zip(key_rows, dup_specs, strict=True):
+            writer.writerow(
+                {
+                    "item_id": krow["item_id"],
+                    "link_id": krow["link_id"],
+                    "uid": krow["uid"],
+                    "ticket_key": krow["ticket_key"],
+                    "ticket_title": "Title",
+                    "ticket_description_excerpt": "",
+                    "channel": "email",
+                    "email_subject": "Subject",
+                    "email_body": "Body",
+                    "is_true_link": is_t,
+                    "unsure": uns,
+                    "reason_code": rc,
+                    "note": "",
+                }
+            )
+    rep = evaluate_link_audit(
+        sheet_path=stamped_link_csv,
+        key_path=key_path,
+        out_path=tmp_path / "rep_stamped_dup.json",
+    )
+    assert rep["n_evaluated"] == 6
+    assert rep["n_unsure"] == 1
+    assert rep["by_stratum"]["subject_key"]["precision"] == pytest.approx(2.0 / 3.0)
+    assert rep["by_stratum"]["body_key"]["precision"] == pytest.approx(0.0)
+    # Weighted: (100/300)*(2/3) + (200/300)*0 = 2/9
+    assert rep["stratum_weighted"]["precision"] == pytest.approx(2.0 / 9.0)
+    assert rep["reason_code_counts"]["overall"]["SUBSTANTIVE"] == 2
+    assert rep["reason_code_counts"]["overall"]["HIJACK"] == 1
+
+    # Fallback on (uid, ticket_key) works without item_id/link_id, while uid-only is rejected
+    pair_csv = tmp_path / "pair_only_stamped_20261205.csv"
+    with pair_csv.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=["uid", "ticket_key", "is_true_link", "unsure", "reason_code"],
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        for uid, tkey, _lt, _fsz, is_t, uns, rc in dup_specs:
+            writer.writerow(
+                {
+                    "uid": uid,
+                    "ticket_key": tkey,
+                    "is_true_link": is_t,
+                    "unsure": uns,
+                    "reason_code": rc,
+                }
+            )
+    rep_pair = evaluate_link_audit(
+        sheet_path=pair_csv,
+        key_path=key_path,
+        out_path=tmp_path / "rep_pair_fallback.json",
+    )
+    assert rep_pair["n_evaluated"] == 6
+    assert rep_pair["stratum_weighted"]["precision"] == pytest.approx(2.0 / 9.0)
+
+    uid_only_csv = tmp_path / "uid_only_bad.csv"
+    uid_only_csv.write_text(
+        "uid,is_true_link,unsure,reason_code\nu_dup_1,true,0,SUBSTANTIVE\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError, match="Missing item_id"):
+        evaluate_link_audit(
+            sheet_path=uid_only_csv,
+            key_path=key_path,
+            out_path=tmp_path / "rep_uid_only_bad.json",
+        )

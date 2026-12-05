@@ -288,7 +288,7 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
 
     # Verify note hints, display toggles, card-body scroll, and resize listener
     sent_note_hint = (
-        "Optional extra detail (max 140 characters). Checked boxes above are saved automatically."
+        "Optional: tick any issue above, or note which rule guided a tricky call (such as R5)."
     )
     canon_links_note_hint = (
         "Optional note for unusual formatting or edge cases (max 140 characters)."
@@ -297,6 +297,23 @@ def test_render_html_structure_determinism_blinding_and_columns(tmp_path: Path) 
     assert canon_links_note_hint not in html_a
     assert canon_links_note_hint in link_html
     assert sent_note_hint not in link_html
+    assert (
+        "Judge only the author's own words. A bug or bad news is not negative. "
+        "A polite thank-you is not positive."
+    ) in html_a
+    for subtitle in (
+        "Clear frustration, annoyance, or a personal jab",
+        "Facts, bugs, routine thanks, LGTM, or calm disagreement",
+        "Strong praise, celebration, or relief",
+    ):
+        assert subtitle in html_a
+    assert (
+        "A person wrote it, and their own words discuss this ticket's work or status." in link_html
+    )
+    assert "If more than one reason fits, pick the first one in this list." in link_html
+    assert "Bot messages are always Neutral (R11)" in html_a
+    assert "Set automatically for non-English text" in html_a
+    assert "function isTextEntryElement" in html_a
     assert "pill-toggle" not in (link_parser.elements_by_id["pref-auto-advance"].get("class") or "")
     assert "pill-toggle" not in (
         link_parser.elements_by_id["pref-rest-reminders"].get("class") or ""
@@ -396,20 +413,33 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     assert "unfortunately" in sent_guide.lower()
     assert "intended polarity" in sent_guide.lower()
     assert "sarcasm" in sent_guide.lower()
+    assert "<summary>Worked examples (15)</summary>" in sent_guide
     assert "<summary>Full rulebook (optional reference)</summary>" in sent_guide
     assert '<details class="guide-acc" open>' not in sent_guide
     for idx in range(1, 13):
         assert f"R{idx}" in sent_guide
-    assert "technical vocabulary" in sent_guide.lower()
+    assert "technical problem" in sent_guide.lower()
     assert "frustration" in sent_guide.lower()
 
     link_guide = build_guide_html("links")
+    assert (
+        "A person wrote it, and their own words discuss this ticket's work or status." in link_guide
+    )
+    assert "<summary>Worked examples (5)</summary>" in link_guide
     assert "<summary>Full rulebook (optional reference)</summary>" in link_guide
     assert '<details class="guide-acc" open>' not in link_guide
     for idx in range(1, 9):
         assert f"L{idx}" in link_guide
     for tag in REASON_TAGS:
         assert tag in link_guide
+
+    low_num_pat = re.compile(r"\b(?:HADOOP|HDFS|YARN|MAPREDUCE)-\d{1,4}\b")
+    assert low_num_pat.findall(html_s) == []
+    assert low_num_pat.findall(html_l) == []
+    assert "HADOOP-90001" in html_l
+    assert "HADOOP-900012" in html_l
+    assert "MYHADOOP-90001" in html_l
+    assert "HDFS-90204" in html_l
 
     assert 'data-reason-map="SUBSTANTIVE"' in html_l
     assert 'data-reason-map="OTHER"' in html_l
@@ -424,7 +454,7 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     l_parser.close()
     assert "view-practice" in l_parser.elements_by_id
     payload_l = json.loads(l_parser.sthm_data_blocks[0])
-    assert "HDFS-204" not in {item["ticket_key"] for item in payload_l["items"]}
+    assert "HDFS-90204" not in {item["ticket_key"] for item in payload_l["items"]}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node executable not on PATH")
@@ -728,6 +758,78 @@ const sentMerged = Core.mergeResumeCsv(sentDs, blankSentState, sentCsv);
 assert.strictEqual(sentMerged.ok, true);
 assert.deepStrictEqual(sentMerged.useCsvStates["ANN-0001"].anomaly_codes, ["PREPROC", "BOT"]);
 assert.strictEqual(sentMerged.useCsvStates["ANN-0001"].note, "quoted notice");
+
+// 9. Strict 4-point R11 repair (repairSentimentR11, resume, export) & stamped filename format
+const r11Bot = Core.repairSentimentR11({
+  label: "negative",
+  unsure: "0",
+  reason_code: "",
+  tags: [],
+  anomaly_codes: ["BOT"],
+  note: ""
+});
+assert.strictEqual(r11Bot.changed, true);
+assert.strictEqual(r11Bot.state.label, "neutral");
+
+const r11Lang = Core.repairSentimentR11({
+  label: "positive",
+  unsure: "0",
+  reason_code: "",
+  tags: [],
+  anomaly_codes: ["LANG"],
+  note: ""
+});
+assert.strictEqual(r11Lang.changed, true);
+assert.strictEqual(r11Lang.state.unsure, "1");
+assert.strictEqual(r11Lang.state.label, "positive");
+
+const r11Clean = Core.repairSentimentR11({
+  label: "neutral",
+  unsure: "1",
+  reason_code: "",
+  tags: [],
+  anomaly_codes: ["BOT", "LANG"],
+  note: ""
+});
+assert.strictEqual(r11Clean.changed, false);
+
+const mismatchCsv = [
+  "item_id,uid,channel,scored_text,sentiment,unsure,note",
+  "ANN-0001,u_sent_1,email,Log text.,negative,0,BOT LANG bad flags"
+].join("\\n") + "\\n";
+const repairedResume = Core.mergeResumeCsv(sentDs, blankSentState, mismatchCsv);
+assert.strictEqual(repairedResume.ok, true);
+assert.strictEqual(repairedResume.r11RepairedCount, 1);
+assert.strictEqual(repairedResume.useCsvStates["ANN-0001"].label, "neutral");
+assert.strictEqual(repairedResume.useCsvStates["ANN-0001"].unsure, "1");
+assert.strictEqual(repairedResume.fillBlanksStates["ANN-0001"].label, "neutral");
+assert.strictEqual(repairedResume.fillBlanksStates["ANN-0001"].unsure, "1");
+
+const dirtyExportStates = {
+  "ANN-0001": {
+    label: "positive",
+    unsure: "0",
+    reason_code: "",
+    tags: [],
+    anomaly_codes: ["BOT", "LANG"],
+    note: "extra"
+  }
+};
+const repairedExport = Core.buildExportRows(sentDs, dirtyExportStates);
+assert.strictEqual(repairedExport[0].sentiment, "neutral");
+assert.strictEqual(repairedExport[0].unsure, "1");
+assert.strictEqual(repairedExport[0].note, "LANG BOT extra");
+
+assert.strictEqual(
+  Core.formatExportFilename("annotator_a1.csv", false, "9ade37ec8f19", "20261205"),
+  "annotator_a1_9ade37ec_20261205.csv"
+);
+assert.strictEqual(
+  Core.formatExportFilename("annotator_a1.csv", true, "9ade37ec8f19", "20261205"),
+  "annotator_a1_9ade37ec_20261205_partial.csv"
+);
+assert.strictEqual(Core.formatExportFilename("worksheet.csv", false), "worksheet.csv");
+assert.strictEqual(Core.formatExportFilename("worksheet.csv", true), "worksheet_partial.csv");
 console.log("NODE_CORE_OK");
 """,
         encoding="utf-8",

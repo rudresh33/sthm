@@ -392,6 +392,8 @@ def _render_reason_pills_html(
             'role="group" aria-label="Reason this email is not about this ticket">',
             '<div class="reason-panel-title">'
             "Why is this email not about this ticket? Choose one:</div>",
+            '<div class="reason-panel-hint">'
+            "If more than one reason fits, pick the first one in this list.</div>",
             '<div class="reason-grid">',
         ]
         for code, kcap, label, desc in LINK_NO_REASON_DETAILS:
@@ -527,6 +529,8 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         decision_prompt_html = (
             '<p id="decision-prompt" class="decision-prompt">'
             "How would you describe the author's tone?</p>"
+            '<p class="decision-helper">Judge only the author\'s own words. '
+            "A bug or bad news is not negative. A polite thank-you is not positive.</p>"
         )
     else:
         decision_prompt_html = (
@@ -537,8 +541,7 @@ def _assemble_html(payload: dict[str, Any]) -> str:
         )
     if mode == "sentiment":
         note_hint = (
-            "Optional extra detail (max 140 characters). "
-            "Checked boxes above are saved automatically."
+            "Optional: tick any issue above, or note which rule guided a tricky call (such as R5)."
         )
     elif has_reason_code:
         note_hint = "Optional note for unusual formatting or edge cases (max 140 characters)."
@@ -778,6 +781,9 @@ def _assemble_html(payload: dict[str, Any]) -> str:
             <div class="action-dock">
               {decision_prompt_html}
               {label_buttons_html}
+              <div id="bot-lock-hint" class="inline-lock-hint hidden" role="status">
+                Bot messages are always Neutral (R11)
+              </div>
               {canonical_link_reason_block}
 
               <div class="secondary-bar">
@@ -788,6 +794,8 @@ def _assemble_html(payload: dict[str, Any]) -> str:
                     <span>{unsure_label}</span>
                     <span class="keycap">U</span>
                   </button>
+                  <span id="lang-lock-hint" class="inline-lock-hint inline-lock-chip hidden"
+                    role="status">Set automatically for non-English text</span>
                   {legacy_link_reason_block}
                   <button type="button" id="note-toggle-btn" class="{note_btn_cls}">
                     <svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>
@@ -1073,7 +1081,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[0],
                 "label": "Negative",
-                "subtitle": "Frustration or criticism",
+                "subtitle": "Clear frustration, annoyance, or a personal jab",
                 "keycap": "1",
                 "tone": "neg",
                 "icon": "icon-neg",
@@ -1081,7 +1089,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[1],
                 "label": "Neutral",
-                "subtitle": "Factual or matter-of-fact",
+                "subtitle": "Facts, bugs, routine thanks, LGTM, or calm disagreement",
                 "keycap": "2",
                 "tone": "neu",
                 "icon": "icon-neu",
@@ -1089,7 +1097,7 @@ def _render_annotator_html(
             {
                 "value": CLASSES[2],
                 "label": "Positive",
-                "subtitle": "Warmth or praise",
+                "subtitle": "Strong praise, celebration, or relief",
                 "keycap": "3",
                 "tone": "pos",
                 "icon": "icon-pos",
@@ -1104,7 +1112,9 @@ def _render_annotator_html(
             {
                 "value": "true",
                 "label": "Yes, it discusses this ticket",
-                "subtitle": "The email's own words discuss this ticket's work or status.",
+                "subtitle": (
+                    "A person wrote it, and their own words discuss this ticket's work or status."
+                ),
                 "keycap": "Y",
                 "tone": "pos",
                 "icon": "icon-check",
@@ -1228,7 +1238,7 @@ def build_demo_sentiment_rows() -> list[dict[str, str]]:
         f"Log line {idx:02d}: block verification step completed cleanly in worker pool."
         for idx in range(1, 63)
     )
-    unbroken = "https://issues.example.org/browse/HADOOP-123?" + ("token=" + "a" * 160)
+    unbroken = "https://issues.example.org/browse/HADOOP-90001?" + ("token=" + "a" * 160)
     rows_raw = [
         (
             "jira_comment",
@@ -1280,103 +1290,103 @@ def build_demo_link_rows() -> list[dict[str, str]]:
     rows_raw = [
         (
             "demo_link_pair_1",
-            "YARN-6717",
+            "YARN-96717",
             "Make capacity scheduler leaf queue weight scaling explicit",
             "Users configure relative queue weights without clear documentation on "
             "effective min/max limits across nested partitions.",
             "email",
-            "Re: [DISCUSS] Scheduler weights for YARN-6717 and MAPREDUCE-6902",
-            "In YARN-6717 we updated leaf queue scaling so partition percentages stay "
+            "Re: [DISCUSS] Scheduler weights for YARN-96717 and MAPREDUCE-96902",
+            "In YARN-96717 we updated leaf queue scaling so partition percentages stay "
             "monotonic under load.\n"
-            "Briefly touched MAPREDUCE-6902 as background for job prioritization.",
+            "Briefly touched MAPREDUCE-96902 as background for job prioritization.",
         ),
         (
             "demo_link_pair_1",
-            "MAPREDUCE-6902",
+            "MAPREDUCE-96902",
             "Expose map task priority hints in JobConf",
             "Allow applications to pass integer priority hints to MRAppMaster.",
             "email",
-            "Re: [DISCUSS] Scheduler weights for YARN-6717 and MAPREDUCE-6902",
-            "In YARN-6717 we updated leaf queue scaling so partition percentages stay "
+            "Re: [DISCUSS] Scheduler weights for YARN-96717 and MAPREDUCE-96902",
+            "In YARN-96717 we updated leaf queue scaling so partition percentages stay "
             "monotonic under load.\n"
-            "Briefly touched MAPREDUCE-6902 as background for job prioritization.",
+            "Briefly touched MAPREDUCE-96902 as background for job prioritization.",
         ),
         (
             "demo_link_pair_2",
-            "HADOOP-123",
+            "HADOOP-90001",
             "Reduce lock hold time inside Configuration reload",
             "Hold reader lock only when swapping parsed property tables in memory.",
             "email",
-            "Re: HADOOP-123 lock contention benchmark on 200 threads",
-            "Benchmarked the v2 patch on HADOOP-123 and latency dropped cleanly.\n"
-            "Do not confuse with HADOOP-1234 or MYHADOOP-123 in related notes.",
+            "Re: HADOOP-90001 lock contention benchmark on 200 threads",
+            "Benchmarked the v2 patch on HADOOP-90001 and latency dropped cleanly.\n"
+            "Do not confuse with HADOOP-900012 or MYHADOOP-90001 in related notes.",
         ),
         (
             "demo_link_pair_2",
-            "HADOOP-124",
+            "HADOOP-90002",
             "Add reload metric counter for Configuration updates",
             None,
             "email",
-            "Re: HADOOP-123 lock contention benchmark on 200 threads",
-            "Benchmarked the v2 patch on HADOOP-123 and latency dropped cleanly.\n"
-            "We saw a related counter issue in HADOOP-124 last year as precedent.",
+            "Re: HADOOP-90001 lock contention benchmark on 200 threads",
+            "Benchmarked the v2 patch on HADOOP-90001 and latency dropped cleanly.\n"
+            "We saw a related counter issue in HADOOP-90002 last year as precedent.",
         ),
         (
             "demo_link_pair_3",
-            "HDFS-321",
+            "HDFS-90321",
             "Fix DataNode block scanner checksum log throttle",
             "Limit noisy warn logs when scanning slow spinning disks.",
             "email",
-            "Re: HDFS-321 checksum failure",
+            "Re: HDFS-90321 checksum failure",
             "Community meetup shifts to Thursday\u2014please reply with dietary notes.\r\n"
             "Literal </script> <!-- safe --> &amp; escaped properly.",
         ),
         (
             "demo_link_pair_3",
-            "YARN-789",
+            "YARN-90789",
             "Avoid RM state-store double write on recovery",
             "Skip redundant znode update during standby failover.",
             "email",
-            "Re: HDFS-321 checksum failure",
-            "Included issues in RC summary: HDFS-101, MAPREDUCE-202, YARN-789, YARN-790.",
+            "Re: HDFS-90321 checksum failure",
+            "Included issues in RC summary: HDFS-90101, MAPREDUCE-90202, YARN-90789, YARN-90790.",
         ),
         (
             "demo_link_single_4",
-            "HADOOP-456",
+            "HADOOP-90456",
             "Improve retry backoff logging in RPC client",
             "Log elapsed wait interval cleanly at debug level.",
             "email",
             "",
-            "No subject line above. Saw a similar symptom in hadoop-456: worth comparing.\n"
-            "See https://issues.example.org/browse/HADOOP-456 and fetch(docs) helper.",
+            "No subject line above. Saw a similar symptom in hadoop-90456: worth comparing.\n"
+            "See https://issues.example.org/browse/HADOOP-90456 and fetch(docs) helper.",
         ),
         (
             "demo_link_single_5",
-            "HADOOP-900",
+            "HADOOP-90900",
             "Adjust socket buffer alignment in IPC server",
             "Reduce GC pressure for medium-sized RPC payloads.",
             "email",
             "Pipeline metrics discussion for train and val windows",
             "\n".join(f"Line {i:02d}: normal status note." for i in range(1, 58))
-            + "\nLate mention of HADOOP-900 with a concrete buffer patch proposal.",
+            + "\nLate mention of HADOOP-90900 with a concrete buffer patch proposal.",
         ),
         (
             "demo_link_single_6",
-            "MAPREDUCE-444",
+            "MAPREDUCE-90444",
             "Harden shuffle fetcher timeout calculation",
             "Clamp read timeout lower bound to five seconds.",
             "email",
-            "Follow-up on MAPREDUCE-444 shuffle retry",
-            "Tested patch v3 on MAPREDUCE-444; retry storm is resolved when timeout >= 5s.",
+            "Follow-up on MAPREDUCE-90444 shuffle retry",
+            "Tested patch v3 on MAPREDUCE-90444; retry storm is resolved when timeout >= 5s.",
         ),
         (
             "demo_link_single_7",
-            "YARN-888",
+            "YARN-90888",
             "Cap fair scheduler weight ratio across leaf queues",
             "Prevent single queue starvation when weights span orders of magnitude.",
             "email",
-            "Clarification on YARN-888 fair scheduler weights",
-            "Can we cap weight ratios in YARN-888 before cutting the next release?",
+            "Clarification on YARN-90888 fair scheduler weights",
+            "Can we cap weight ratios in YARN-90888 before cutting the next release?",
         ),
     ]
     out: list[dict[str, str]] = []
