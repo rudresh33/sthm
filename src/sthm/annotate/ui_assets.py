@@ -4785,12 +4785,17 @@ def build_guide_html(mode: str) -> str:
 <div class="guide-card">
   <h4>Helpful reminders</h4>
   <ul>
-    <li>Bug reports, stack traces, and system failure words stay Neutral.</li>
+    <li>Ignore <code>[~name]</code> JIRA @-mentions; they are username tags, not emotion.</li>
+    <li>Bug reports, stack traces, and bare <code>{code}</code> blocks stay Neutral
+      (no bot flag needed for bare code or trace blocks).</li>
+    <li><code>{color:...}</code> Hadoop QA or Yetus tables stay Neutral: tick
+      <strong>Automated or bot message</strong> (never Non-English text).</li>
     <li>Polite hedged regret ("unfortunately", "I'm afraid") attached to facts stays Neutral.</li>
     <li>Sarcasm or irony is labeled by its intended polarity when a contradiction cue exists;
       otherwise read literally, or give a best guess plus Unsure.</li>
-    <li>Negative needs clear frustration or annoyance; Positive needs strong praise or relief
-      beyond stock polite phrases like thanks, LGTM, or +1.</li>
+    <li>Generic openers ("Thanks [Name] for the discussion") stay Neutral; enthusiastic praise
+      naming specific work or using intensity ("Thanks for the great work, Sunil!") is
+      Positive.</li>
   </ul>
 </div>
 <details class="guide-acc" style="margin-bottom:10px;">
@@ -4846,14 +4851,17 @@ def build_guide_html(mode: str) -> str:
   <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">
     <li><span class="rule-pill">R1</span> Clean first: ignore residual quoted lines,
-      signatures, footers, diffs, logs, and bot blocks.</li>
-    <li><span class="rule-pill">R2</span> No prose left (only code, stack trace,
-      diff, URL list, or "done"): neutral.</li>
+      signatures, footers, diffs, logs, bot blocks, and <code>[~name]</code> JIRA @-mentions.</li>
+    <li><span class="rule-pill">R2</span> No prose left (only code, bare
+      <code>{code}...{code}</code> stack traces or logs, diff, URL list, or "done"):
+      neutral (no BOT flag required).</li>
     <li><span class="rule-pill">R3</span> Technical vocabulary (fail, crash, kill, abort,
       exception, broken, hang, corrupt, regression, timeout, Yetus -1, check failures):
       neutral.</li>
     <li><span class="rule-pill">R4</span> Formulae (thanks, thank you, LGTM, +1,
-      greetings, sign-offs, "sorry for the delay", procedural vote tokens): neutral.</li>
+      generic openers like "Thanks [Name] for the discussion" or "Thanks for your great
+      works here" without a specific outcome or intensity cue, greetings, sign-offs,
+      procedural vote tokens): neutral.</li>
     <li><span class="rule-pill">R5</span> Constructive critique: civil, reasoned objection
       stays neutral; hedged regret ("unfortunately", "I'm afraid") attached to a factual
       statement stays neutral.</li>
@@ -4861,7 +4869,8 @@ def build_guide_html(mode: str) -> str:
       attitude about people or process, person-directed rebuke, repeated-neglect grievance,
       or accusatory rhetorical question.</li>
     <li><span class="rule-pill">R7</span> Positive threshold: strong praise for work or
-      outcome, appreciation for exceptional effort, celebration/relief, or 2+ intensity cues.</li>
+      outcome ("Thanks for the great work, Sunil!"), appreciation for exceptional effort,
+      celebration/relief, or 2+ intensity cues.</li>
     <li><span class="rule-pill">R8</span> Sarcasm and irony: label the intended polarity
       when a contextual contradiction cue exists; if uncertain, give best guess plus unsure=1;
       with no cue, read literally.</li>
@@ -4870,8 +4879,9 @@ def build_guide_html(mode: str) -> str:
     <li><span class="rule-pill">R10</span> Emoticons/emoji break ties or confirm cues only;
       never create polarity alone.</li>
     <li><span class="rule-pill">R11</span> Residual noise note codes: PREPROC (quotes left),
-      BOT (bot slipped through, neutral), LANG (non-English, unsure), truncation hiding
-      meaning (best guess plus unsure).</li>
+      BOT (bot item or surviving <code>{color:...}</code> Hadoop QA / Yetus markup table,
+      always neutral and unsure=0, never LANG), LANG (non-English, unsure=1), truncation hiding
+      meaning (best guess plus unsure=1).</li>
     <li><span class="rule-pill">R12</span> Always give a best-guess sentiment label;
       the unsure flag marks uncertainty, never a fourth label.</li>
   </ul>
@@ -4887,7 +4897,9 @@ def build_guide_html(mode: str) -> str:
 <div class="guide-card">
   <h4>No, not about this ticket</h4>
   <ul>
-    <li><strong>Automated notification:</strong> sent by a bot, build system, or JIRA notice.</li>
+    <li><strong>Automated notification:</strong> judge from
+      visible subject and body automation markers (<code>[jira]</code>, Hadoop QA,
+      Jenkins/Yetus, GitHub notifications, dependabot templates).</li>
     <li><strong>Wrong ticket number:</strong> extra digits or a different project prefix.</li>
     <li><strong>Quoted, footer, or bare link only:</strong> key appears only inside quoted
       replies, signatures, footers, or a bare URL line.</li>
@@ -4926,8 +4938,9 @@ def build_guide_html(mode: str) -> str:
 <details class="guide-acc">
   <summary>Full rulebook (optional reference)</summary>
   <ul class="rule-list">
-    <li><span class="rule-pill">L1</span> (<span class="rule-pill">BOT</span>) Automated sender
-      such as JIRA notice, Hadoop QA, Jenkins, Yetus, GitHub bot, or dependabot -> No.</li>
+    <li><span class="rule-pill">L1</span> (<span class="rule-pill">BOT</span>) Judge from
+      visible subject and body automation markers (<code>[jira]</code>, Hadoop QA, Jenkins/Yetus,
+      GitHub notifications, dependabot templates) -> No.</li>
     <li><span class="rule-pill">L2</span> (<span class="rule-pill">KEY</span>) Ticket key in text
       does not exactly match the candidate ticket (extra digits or project mismatch) -> No.</li>
     <li><span class="rule-pill">L6</span> (<span class="rule-pill">QUOTED</span>) Key appears

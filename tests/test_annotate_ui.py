@@ -418,6 +418,10 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     assert '<details class="guide-acc" open>' not in sent_guide
     for idx in range(1, 13):
         assert f"R{idx}" in sent_guide
+    assert "[~name]" in sent_guide
+    assert "{color:...}" in sent_guide
+    assert "{code}" in sent_guide
+    assert "Thanks for the great work, Sunil!" in sent_guide
     assert "technical problem" in sent_guide.lower()
     assert "frustration" in sent_guide.lower()
 
@@ -425,6 +429,8 @@ def test_wcag_contrast_accessibility_and_guide_guards(tmp_path: Path) -> None:
     assert (
         "A person wrote it, and their own words discuss this ticket's work or status." in link_guide
     )
+    assert "[jira]" in link_guide
+    assert "visible subject and body automation markers" in link_guide
     assert "<summary>Worked examples (5)</summary>" in link_guide
     assert "<summary>Full rulebook (optional reference)</summary>" in link_guide
     assert '<details class="guide-acc" open>' not in link_guide
