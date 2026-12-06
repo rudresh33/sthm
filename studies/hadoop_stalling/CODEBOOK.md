@@ -3,16 +3,18 @@
 | Field | Value |
 |---|---|
 | Study | Apache Hadoop ticket stalling (`studies/hadoop_stalling/`) |
-| Status | Draft v1.0 (pre-calibration freeze; frozen at calibration tag before main annotation) |
+| Status | Frozen v1.0 (frozen at tag `codebook-frozen` after 30-item calibration call) |
 | Annotators | A1, A2 (pseudonymous IDs) |
 | Study lead | Moderates the calibration call and adjudicates; does not annotate |
-| Scope | RQ1 human validation: 30 calibration items, 300 sentiment items (200 double), 150 audited links (50 double), optional 100-item recall probe |
+| Scope | RQ1 human validation: 30 calibration items, 300 sentiment items (200 double), initial 150-link two-stratum audit (triggered C3), 100 fresh `subject_key` C3 re-audit links (50 double -> 75 per annotator), optional 100-item recall probe |
 
 ## 0. Conventions
 
 - **Unit and text.** One human-authored message per row (JIRA comment or mailing-list email). Label `scored_text`, which is the exact `truncate_scored_text(cleaned_text, 2000)` string produced by `sthm.scoring.common` and passed identically to VADER, RoBERTa, and blinded annotation worksheets (`main_blinded.csv`, `annotator_a1.csv`, `annotator_a2.csv`, `calibration_blinded.csv`). Masked placeholders (`[CODE]`, `[DIFF]`, `[STACKTRACE]`, `<EMAIL>`) are non-prose.
 - **Construct.** Label the emotion or evaluative attitude the author expresses toward people, process, decisions, or the work. Do not label topic valence (a data-loss bug is not negative), outcome valence (good or bad news in a neutral tone is neutral), or your own reaction.
 - **Blinding.** Blinded worksheets expose ONLY `item_id`, `uid`, `channel`, `scored_text`, `sentiment`, `unsure`, `note`. Scorer outputs (`vader_pred_class`, `vader_polarity`, `roberta_pred_class`, `roberta_polarity`, `roberta_max_softmax_score`), strata, split eras, and ticket outcomes are held exclusively in `sample_key.jsonl` outside the annotator worksheet. Do not search for the original message, infer author identity or seniority, or consider what happened to the ticket.
+- **JIRA @-mentions.** `[~name]` tags are JIRA @-mentions, not emotion; ignore them.
+- **Official annotation workflow and intake.** Annotators use the self-contained offline HTML annotator (`sthm annotate ui`), which exports UTF-8 CSV files with provenance-stamped filenames (`<stem>_<hash8>_<YYYYMMDD>.csv`). At intake, the latest non-`_partial` stamped CSV for a given annotator sheet wins; original returned files are archived read-only and analyzed strictly from copies.
 - **Fields.** `sentiment` in {`negative`, `neutral`, `positive`} (mandatory); `unsure` in {`0`, `1`}; `note` (optional, max 140 characters; reserved codes `PREPROC`, `LANG`, `BOT`; record the rule ID such as `R5` on any non-obvious item).
 - **Why explicit conventions.** Prior empirical software engineering studies (Jongeling et al., EMSE 2017; Novielli et al., EMSE 2021) document low tool-human and tool-tool agreement on SE text and sensitivity of downstream measurements to tool and labeling choices. One explicit convention per recurring trap keeps gold labels reproducible and evaluates scorer errors against a stable standard.
 
@@ -22,17 +24,17 @@
 
 | ID | Rule | Label |
 |---|---|---|
-| R1 | **Clean first.** Label only the author's own prose. Ignore residual quoted replies (`>` lines, "On ... wrote:"), signatures, list footers, bot templates, diffs, stack traces, logs, and vote tables. | none |
-| R2 | **No prose.** Only code, trace, diff, URL list, pasted tool output, emoji, or a bare acknowledgement ("done", "rebased", "pushed new patch") remains. | `neutral` |
+| R1 | **Clean first.** Label only the author's own prose. Ignore residual quoted replies (`>` lines, "On ... wrote:"), signatures, list footers, bot templates, diffs, stack traces, logs, vote tables, and `[~name]` JIRA @-mentions. | none |
+| R2 | **No prose.** Only code, bare `{code}...{code}` stack traces or logs with no human prose, diff, URL list, pasted tool output, emoji, or a bare acknowledgement ("done", "rebased", "pushed new patch") remains (no `BOT` flag required for bare `{code}...{code}` blocks). | `neutral` |
 | R3 | **Technical vocabulary is not emotion.** Failure and risk words describing system behavior (fail, crash, kill, abort, fatal, exception, broken, stuck, hang, corrupt, leak, regression, timeout), quoted Yetus or Hadoop QA lines (`-1 overall`, `-1 unit`, `-1 checkstyle`), and test-failure reports are `neutral`. Emotive wording about runtime behavior reported with evidence ("throughput is terrible: 3 MB/s") is also `neutral`. | `neutral` |
-| R4 | **Formulae are neutral.** thanks, thank you, thx (including for routine acts such as a patch, review, reply, report, or update), LGTM, `+1`, "looks good", "sounds good", "makes sense", "nice", "good", "cool", "ok", "ack", "committed", greetings, sign-offs, "sorry for the delay". Vote tokens (`+1`, `-1`, `0`, "approved") are procedural: label the prose around them, never the token. | `neutral` |
+| R4 | **Formulae are neutral.** thanks, thank you, thx (including for routine acts such as a patch, review, reply, report, or update), generic conversational openers (`"Thanks [Name] for the discussion"`, `"Thanks for your great works here"` without a named specific outcome or intensity marker), LGTM, `+1`, "looks good", "sounds good", "makes sense", "nice", "good", "cool", "ok", "ack", "committed", greetings, sign-offs, "sorry for the delay". Vote tokens (`+1`, `-1`, `0`, "approved") are procedural: label the prose around them, never the token. | `neutral` |
 | R5 | **Constructive critique is neutral.** A reasoned, specific, civil objection to a patch, design, or proposal (with or without `-1`, a request for changes, or a statement of consequences such as "this will break downstream") stays `neutral`. Hedged regret ("unfortunately", "I'm afraid") attached to a factual statement is also `neutral`. | `neutral` |
 | R6 | **Negative threshold.** Label `negative` when the author expresses at least one of: (a) explicit negative emotion or attitude about people, process, or decisions (frustrating, annoying, disappointing, exhausting, ridiculous, absurd, unacceptable, "terrible idea", "sick of"); (b) a person-directed rebuke, condescension, or insult, including disguised ones ("this code is garbage"); (c) a grievance about repeated neglect by people or process, stated as a complaint rather than a status report; (d) an accusatory rhetorical question ("Who approved this?!"). | `negative` |
-| R7 | **Positive threshold.** Label `positive` only when appreciation, praise, enthusiasm, or relief exceeds convention through at least one of: (a) a strong praise term (great, excellent, awesome, fantastic, amazing, brilliant, perfect, love, elegant, impressive) applied to a person's work or a result; (b) appreciation naming an exceptional effort or a specific outcome, beyond a routine act; (c) congratulation, celebration, or relief ("congrats", "finally fixed", "huge relief"); (d) two or more intensity markers on one expression (intensifier such as so, very, really, huge; exclamation mark; repetition). | `positive` |
+| R7 | **Positive threshold.** Label `positive` only when appreciation, praise, enthusiasm, or relief exceeds convention through at least one of: (a) a strong praise term (great, excellent, awesome, fantastic, amazing, brilliant, perfect, love, elegant, impressive) applied to a person's work or a result; (b) explicit praise naming an exceptional effort or a specific outcome beyond a generic R4 opener (`"Thanks for the great work, Sunil!"` meets R7, unlike `"Thanks [Name] for the discussion"`); (c) congratulation, celebration, or relief ("congrats", "finally fixed", "huge relief"); (d) two or more intensity markers on one expression (intensifier such as so, very, really, huge; exclamation mark; repetition). | `positive` |
 | R8 | **Sarcasm and irony.** Label the intended polarity. A contextual cue is required (polar words contradict the described situation, scare quotes, "yeah right", "thanks a lot" after a regression). Plausible but uncertain: best-guess label plus `unsure=1`. No cue: literal reading. | intended polarity |
 | R9 | **Mixed polarity.** After removing R4 and R5 segments: if one polarity is left, use it; if both are left, use the stronger (an explicit emotion word or two or more intensity markers outranks a bare evaluative adjective); if there is no clear winner, label `neutral` and set `unsure=1`. | per rule |
 | R10 | **Emoticons and emoji** never create polarity alone. They may confirm polarity carried by words or expose sarcasm ("Great... :/"). | tie-breaker |
-| R11 | **Residual noise.** Leftover quoted text, bot templates, or signatures: label the author's own prose only and write `PREPROC`. Bot-authored item that slipped through: `neutral`, note `BOT`. Non-English text: best-guess label, `unsure=1`, note `LANG`. Truncation at 2,000 chars that hides the author's point: best-guess label, `unsure=1`. | per rule |
+| R11 | **Residual noise.** Leftover quoted text, bot templates, or signatures: label the author's own prose only and write `PREPROC`. Bot-authored item or surviving Hadoop QA / Yetus JIRA wiki markup table (`{color:...}`) that slipped through: `neutral`, `unsure=0`, note `BOT` (never `LANG`). Non-English text: best-guess label, `unsure=1`, note `LANG`. Truncation at 2,000 chars that hides the author's point: best-guess label, `unsure=1`. | per rule |
 | R12 | **`unsure` flag.** Set `unsure=1` when one more sentence of context would change your label, or when R8 (uncertain sarcasm), R9 (no clear winner), or R11 applies. Always give a best-guess label: `unsure` is a flag, not a fourth class. Primary agreement statistics use all items; sensitivity analyses drop items flagged by either annotator. | flag |
 
 ### 1.2 Decision procedure
@@ -85,28 +87,30 @@ Texts are synthetic illustrations mirroring Hadoop conventions and are not verba
 
 ### 3.1 Question and fields
 
-**Audit question: "Does this email substantively concern this ticket?"** Answer `YES` or `NO`.
+**Audit question: "Does this email discuss the ticket shown above?"** Answer `Yes` (`is_true_link=true`) or `No` (`is_true_link=false`).
 
-Candidate links come from deterministic direct key matching in `sthm.text.link` (`links.parquet`, after `L01_key_only_in_quote` exclusion). Strata: `subject_key` (key in the email subject) and `body_key` (key only in the cleaned non-quoted body).
+Candidate links come from deterministic direct key matching in `sthm.text.link` (`links.parquet`, after `L01_key_only_in_quote` exclusion). Strata: `subject_key` (key in the email subject) and `body_key` (key only in the cleaned non-quoted body). Stratum labels (`stratum`, `link_type`) are kept strictly outside annotator worksheets in `link_sample_key.jsonl`.
 
-Sheet columns: `link_id`, `stratum`, `ticket_key`, `ticket_title`, `ticket_description_excerpt` (max 500 characters), `email_subject`, `email_body` (cleaned). Annotator fields: `link_ok` (`YES`/`NO`), `unsure` (`0`/`1`), `reason_code`.
+Canonical blinded worksheet columns (13 columns): `item_id`, `link_id`, `uid`, `ticket_key`, `ticket_title`, `ticket_description_excerpt` (max 500 characters), `channel`, `email_subject`, `email_body` (cleaned), `is_true_link` (`true`/`false`, displayed in the UI as Yes/No), `unsure` (`0`/`1`), `reason_code`, `note`.
 
 ### 3.2 Rules
 
 Apply in this order: L1, L2, L6, L7, L4, L5, L3, L8. The first match decides.
 
-| ID | Rule | `link_ok` | `reason_code` |
+| ID | Rule | `is_true_link` | `reason_code` |
 |---|---|---|---|
-| L1 | Sender is automated (JIRA notification, Hadoop QA, Jenkins or Yetus, GitHub bot, dependabot). | NO | `BOT` |
-| L2 | The key in the text does not exactly match the candidate key (prefix or suffix digits, different project). | NO | `KEY` |
-| L6 | The key appears only in quoted text, a signature or footer, or a URL-only line. | NO | `QUOTED` |
-| L7 | The subject contains the key but the body addresses another topic (thread reuse). | NO | `HIJACK` |
-| L4 | The key sits in a list of three or more keys with no per-key prose (release notes, changelog, vote summary). | NO | `BULK` |
-| L5 | The key is cited as precedent, analogy, or "see also", and nothing is said about that ticket's own content or status. | NO | `PASSING` |
-| L3 | The message has its own prose that reports, asks, proposes, or evaluates something about this ticket's content or status (patch, design, bug behavior, backport, revert, duplicate, assignment, release inclusion). | YES | `SUBSTANTIVE` |
-| L8 | Still undecided after reading available context. | NO, `unsure=1` | `OTHER` |
+| L1 | Automated notification: Pass-0 filters known bot accounts and strips raw sender addresses for privacy and blinding, so judge L1 from visible subject and body automation markers (`[jira]`, Hadoop QA, Jenkins/Yetus, GitHub notifications, dependabot templates). | `false` (`unsure=0`) | `BOT` |
+| L2 | The key in the text does not exactly match the candidate key (prefix or suffix digits, different project). | `false` (`unsure=0`) | `KEY` |
+| L6 | The key appears only in quoted text, a signature or footer, or a URL-only line. | `false` (`unsure=0`) | `QUOTED` |
+| L7 | The subject contains the key but the body addresses another topic (thread reuse). | `false` (`unsure=0`) | `HIJACK` |
+| L4 | The key sits in a list of three or more keys with no per-key prose (release notes, changelog, vote summary). | `false` (`unsure=0`) | `BULK` |
+| L5 | The key is cited as precedent, analogy, or "see also", and nothing is said about that ticket's own content or status. | `false` (`unsure=0`) | `PASSING` |
+| L3 | A person wrote it, and the email's own prose reports, asks, proposes, or evaluates something about this ticket's work or status (patch, design, bug behavior, backport, revert, duplicate, assignment, release inclusion). | `true` (`unsure=0`) | `SUBSTANTIVE` |
+| L8 | Still undecided after reading available context. | `false` (`unsure=1`) | `OTHER` |
 
-Primary precision counts `unsure=1` links as `NO`; the sensitivity analysis excludes them.
+**Bidirectional uncertainty consistency (enforced in UI and intake):** Only `is_true_link=true` + `SUBSTANTIVE` + `unsure=0`, `is_true_link=false` + {`BOT`, `KEY`, `QUOTED`, `HIJACK`, `BULK`, `PASSING`} + `unsure=0`, and `is_true_link=false` + `OTHER` + `unsure=1` are valid. No other combinations are permitted.
+
+Primary precision counts `unsure=1` links (`OTHER`) as `false` (`NO`); the sensitivity analysis excludes them.
 
 ### 3.3 Worked examples (5)
 
@@ -142,7 +146,11 @@ Keys are placeholders.
 1. **Prepare.** Each annotator reads Sections 0 to 2 alone; no contact between annotators.
 2. **Label independently.** Fill `sentiment`, `unsure`, and a rule ID in `note` for any non-obvious item.
 3. **Moderated calibration call (at most one revision).** Reveal disagreements and double-`unsure` items; classify gaps as `RULE GAP`, `SLIP`, or `PREPROC`. Clarify ambiguous rules without moving class boundaries, then freeze `CODEBOOK.md` and tag `codebook-frozen`.
-4. Calibration items are excluded from all IRR and macro-F1 metrics.
+4. Calibration items are excluded from all main IRR and macro-F1 metrics.
+
+**Calibration log (`n = 30` independent returns).** Pre-adjudication agreement across the 30 calibration items: `exact agreement = 0.8000`, `Gwet's AC1 = 0.7796`, `PABAK (K=3) = 0.7000`.
+Resolved calibration patterns (without moving class boundaries): (1) R3 failure-report slips where technical runtime wording was marked negative; (2) R4 vs. R7 thanks-vs-praise boundary distinguishing generic openers from specific/intense praise; (3) R2 vs. R11 handling of Yetus `{color}` markup tables (`BOT` + `neutral`) versus bare `{code}` traces (`neutral`, no `BOT` flag).
+These 30 calibration items remain strictly excluded from all main IRR and macro-F1 metrics.
 
 ### 4.3 Main annotation and adjudication
 
