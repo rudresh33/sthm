@@ -1,0 +1,95 @@
+{
+  "by_stratum": {
+    "body_key": {
+      "frame_stratum_size": 1133,
+      "n_evaluated": 75,
+      "n_true": 44,
+      "precision": 0.5866666666666667,
+      "stratum_weight": 0.8007067137809187,
+      "wilson_95": {
+        "lower": 0.47366515860704367,
+        "upper": 0.6912227086959367
+      }
+    },
+    "subject_key": {
+      "frame_stratum_size": 282,
+      "n_evaluated": 75,
+      "n_true": 51,
+      "precision": 0.68,
+      "stratum_weight": 0.19929328621908127,
+      "wilson_95": {
+        "lower": 0.5678893670539183,
+        "upper": 0.7745700496522717
+      }
+    }
+  },
+  "c3_recommended_action": "restrict_to_subject_key_and_reaudit_100",
+  "c3_restrict_to_subject_key_triggered": true,
+  "c3_threshold": 0.85,
+  "config_sha256": "4b8121c81fe35d68919cfb93a6cb98e651ab25ebdf97f0a58cb31729ccc07156",
+  "excluding_unsure": {
+    "by_stratum": {
+      "body_key": {
+        "frame_stratum_size": 1133,
+        "n_evaluated": 57,
+        "n_true": 32,
+        "precision": 0.5614035087719298,
+        "stratum_weight": 0.8007067137809187,
+        "wilson_95": {
+          "lower": 0.43278009454231503,
+          "upper": 0.6822730310020559
+        }
+      },
+      "subject_key": {
+        "frame_stratum_size": 282,
+        "n_evaluated": 21,
+        "n_true": 18,
+        "precision": 0.8571428571428571,
+        "stratum_weight": 0.19929328621908127,
+        "wilson_95": {
+          "lower": 0.6536393971937906,
+          "upper": 0.9501898750027473
+        }
+      }
+    },
+    "stratum_weighted": {
+      "ci_95": {
+        "lower": 0.5129699590921004,
+        "upper": 0.7277147916540228
+      },
+      "precision": 0.6203423753730616,
+      "se": 0.05478285168906219
+    },
+    "unweighted": {
+      "n_evaluated": 78,
+      "n_true": 50,
+      "precision": 0.6410256410256411,
+      "wilson_95": {
+        "lower": 0.5302680321422857,
+        "upper": 0.738544380502993
+      }
+    }
+  },
+  "git_commit": "9c9c7d6",
+  "n_evaluated": 150,
+  "n_unsure": 72,
+  "schema_version": 1,
+  "sthm_version": "0.1.0",
+  "stratum_weighted": {
+    "ci_95": {
+      "lower": 0.5135852388973622,
+      "upper": 0.6969495078635329
+    },
+    "precision": 0.6052673733804476,
+    "se": 0.046777458772846
+  },
+  "unweighted": {
+    "n_evaluated": 150,
+    "n_true": 95,
+    "precision": 0.6333333333333333,
+    "wilson_95": {
+      "lower": 0.5537823804885079,
+      "upper": 0.7062255543466717
+    }
+  }
+}
